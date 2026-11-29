@@ -61,6 +61,7 @@ function targets(num) {
     a("Goibibo SMS 8","SMS","https://goibibo.com/gw/login-register/v1/sendOTP","POST",F,J({phoneNumber:n,otpType:"voice"})),
     a("Makemytrip Call 6","Call","https://makemytrip.com/v3/auth/otp","POST",F,J({number:n,otpOnCall:true}))
   ];
+}
 
 function splitUrl(fullUrl) {
   try {
