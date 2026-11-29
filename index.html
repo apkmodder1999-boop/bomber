@@ -7,13 +7,13 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: system-ui, -apple-system, sans-serif; background: #0f1115; color: #e6e6e6; min-height: 100vh; padding: 2rem 1rem; }
-  .wrap { max-width: 1100px; margin: 0 auto; }
+  .wrap { max-width: 1000px; margin: 0 auto; }
   h1 { font-size: 1.8rem; margin-bottom: 0.4rem; font-weight: 600; }
   .sub { color: #888; margin-bottom: 1.5rem; font-size: 0.9rem; }
   .grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0.75rem; margin-bottom: 1rem; }
   label { display: block; font-size: 0.72rem; color: #888; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.35rem; }
-  input, select { width: 100%; padding: 0.8rem 1rem; background: #1a1d24; border: 1px solid #2a2e38; border-radius: 8px; color: #e6e6e6; font-size: 0.95rem; outline: none; }
-  input:focus, select:focus { border-color: #4a7dff; }
+  input { width: 100%; padding: 0.8rem 1rem; background: #1a1d24; border: 1px solid #2a2e38; border-radius: 8px; color: #e6e6e6; font-size: 0.95rem; outline: none; }
+  input:focus { border-color: #4a7dff; }
   button { padding: 1rem; background: #4a7dff; border: none; border-radius: 8px; color: white; font-size: 1rem; font-weight: 600; cursor: pointer; }
   button:disabled { opacity: 0.5; cursor: not-allowed; }
   button:hover:not(:disabled) { background: #3a6ae8; }
@@ -45,12 +45,14 @@
   .item .meta { color: #666; font-size: 0.72rem; margin-top: 0.2rem; }
   .empty { color: #555; font-style: italic; padding: 1rem 0; font-size: 0.9rem; }
   .err { color: #f87171; margin-top: 1rem; font-size: 0.9rem; }
-  .endpoints-section { margin-top: 2rem; border-top: 1px solid #2a2e38; padding-top: 1.5rem; }
-  .endpoints-section h2 { font-size: 1.1rem; margin-bottom: 0.75rem; }
-  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
-  th, td { text-align: left; padding: 0.55rem 0.7rem; border-bottom: 1px solid #2a2e38; }
+  .usage-section { margin-top: 2rem; border-top: 1px solid #2a2e38; padding-top: 1.5rem; }
+  .usage-section h2 { font-size: 1.1rem; margin-bottom: 0.75rem; }
+  .usage-section p { color: #888; font-size: 0.85rem; margin-bottom: 1rem; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  th, td { text-align: left; padding: 0.6rem 0.75rem; border-bottom: 1px solid #2a2e38; }
   th { color: #888; font-weight: 600; text-transform: uppercase; font-size: 0.72rem; letter-spacing: 0.5px; }
-  td code { background: #1a1d24; padding: 0.1rem 0.35rem; border-radius: 4px; color: #a5d6ff; word-break: break-all; font-size: 0.78rem; }
+  td code { background: #1a1d24; padding: 0.15rem 0.4rem; border-radius: 4px; color: #a5d6ff; font-size: 0.8rem; font-family: ui-monospace, monospace; }
+  td.behaviour { color: #ccc; }
 </style>
 </head>
 <body>
@@ -83,75 +85,25 @@
   <div id="error" class="err"></div>
   <div id="results"></div>
 
-  <div class="endpoints-section">
-    <h2>Wired endpoints</h2>
-    <div id="endpoint-count" style="color:#888;font-size:0.85rem;margin-bottom:0.75rem;"></div>
+  <div class="usage-section">
+    <h2>URL behaviour examples</h2>
+    <p>Same as the form above — but if you prefer hitting the endpoint directly:</p>
     <table>
-      <thead><tr><th>API</th><th>Type</th><th>Method</th><th>Endpoint</th></tr></thead>
-      <tbody id="endpoint-list"></tbody>
+      <thead>
+        <tr><th>URL</th><th>Behaviour</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>?num=9999999999</code></td><td class="behaviour">delay=1000ms, rounds=1 (default)</td></tr>
+        <tr><td><code>?num=9999999999&delay=500</code></td><td class="behaviour">500ms gap per request</td></tr>
+        <tr><td><code>?num=9999999999&delay=0</code></td><td class="behaviour">no gap — instant burst</td></tr>
+        <tr><td><code>?num=9999999999&rounds=3</code></td><td class="behaviour">3 rounds, only failed retried</td></tr>
+        <tr><td><code>?num=9999999999&delay=200&rounds=2</code></td><td class="behaviour">both custom — 200ms gap, 2 rounds</td></tr>
+      </tbody>
     </table>
   </div>
 </div>
 
 <script>
-// ============ ENDPOINTS ============
-// Edit this array to add/remove. Same format as test-num.js `a(...)`.
-// For static preview only — actual firing goes through /api/test-num.
-const ENDPOINTS = [
-  { name: "StudyPanda SMS", type: "SMS", method: "POST", url: "https://studypanda.live/api/nt-auth" },
-  { name: "StudyPanda WA", type: "WhatsApp", method: "POST", url: "https://studypanda.live/api/nt-auth" },
-  { name: "StudyPanda SciFun", type: "SMS", method: "GET", url: "https://studypanda.live/api/scienceandfun/login?phone=${n}" },
-  { name: "StudyPanda Vibrant", type: "SMS", method: "GET", url: "https://studypanda.live/api/vibrant/login?phone=${n}" },
-  { name: "Flipkart Pixel", type: "SMS", method: "GET", url: "https://img1a.flixcart.com/batman-returns/batman-returns/p/images/logo_lite-cbb357.png" },
-  { name: "GoKwik", type: "SMS", method: "POST", url: "https://gkx.gokwik.co/v3/gkstrict/auth/otp/send" },
-  { name: "Hungama", type: "SMS", method: "POST", url: "https://communication.api.hungama.com/v1/communication/otp" },
-  { name: "Smytten", type: "SMS", method: "POST", url: "https://route.smytten.com/discover_user/NewDeviceDetails/addNewOtpCode" },
-  { name: "Animall", type: "SMS", method: "POST", url: "https://animall.in/zap/auth/login" },
-  { name: "InstaCash", type: "SMS", method: "POST", url: "https://getinstacash.in/sell/getData.php" },
-  { name: "FreeFire Bomber", type: "SMS", method: "GET", url: "https://freefire-api.ct.ws/bomber4.php?phone=${n}&duration=10" },
-  { name: "KPN Fresh", type: "SMS", method: "POST", url: "https://api.kpnfresh.com/s/authn/api/v1/otp-generate?channel=WEB" },
-  { name: "Zomato", type: "SMS", method: "POST", url: "https://www.zomato.com/php/asyncLogin.php" },
-  { name: "Airtel Thanks", type: "SMS", method: "POST", url: "https://www.airtel.in/thanks-app/otp" },
-  { name: "Byjus", type: "SMS", method: "POST", url: "https://byjus.com/api/otp/send" },
-  { name: "Pristyn Care", type: "SMS", method: "POST", url: "https://www.pristyncare.com/api/otp" },
-  { name: "Axis Bank", type: "SMS", method: "POST", url: "https://www.axisbank.com/api/otp" },
-  { name: "Goibibo SMS", type: "SMS", method: "POST", url: "https://goibibo.com/api/v2/login/sendotp" },
-  { name: "Goibibo SMS 2", type: "SMS", method: "POST", url: "https://goibibo.com/gw/login-register/v1/sendOTP" },
-  { name: "Goibibo Call", type: "Call", method: "POST", url: "https://goibibo.com/api/v1/customers/sendOtp" },
-  { name: "Goibibo SMS 3", type: "SMS", method: "POST", url: "https://goibibo.com/api/v2/otpgenerate" },
-  { name: "Goibibo SMS 4", type: "SMS", method: "POST", url: "https://goibibo.com/v3/auth/otp" },
-  { name: "Makemytrip SMS 2", type: "SMS", method: "POST", url: "https://makemytrip.com/v1/user/otplogin" },
-  { name: "Goibibo SMS 7", type: "SMS", method: "POST", url: "https://goibibo.com/api/v2/auth/send-otp" },
-  { name: "Goibibo WA 2", type: "WhatsApp", method: "POST", url: "https://goibibo.com/v1/user/otplogin" },
-  { name: "Goibibo Call 4", type: "Call", method: "POST", url: "https://goibibo.com/api/v1/customers/sendOtp" },
-  { name: "Goibibo Call 5", type: "Call", method: "POST", url: "https://goibibo.com/api/v2/login/sendotp" },
-  { name: "Makemytrip Call 5", type: "Call", method: "POST", url: "https://makemytrip.com/gw/login-register/v1/sendOTP" },
-  { name: "Goibibo SMS 8", type: "SMS", method: "POST", url: "https://goibibo.com/gw/login-register/v1/sendOTP" },
-  { name: "Makemytrip Call 6", type: "Call", method: "POST", url: "https://makemytrip.com/v3/auth/otp" },
-  { name: "Zeptp", type: "SMS", method: "POST", url: "https://bff-gateway.zepto.com/api/v1/user/customer/send-otp-sms/" },
-  { name: "Zomato (accounts)", type: "SMS", method: "POST", url: "https://accounts.zomato.com/login/phone" }
-];
-
-// ============ RENDER ENDPOINT TABLE ============
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
-}
-function renderEndpoints() {
-  document.getElementById("endpoint-count").textContent = `${ENDPOINTS.length} endpoints wired.`;
-  const tbody = document.getElementById("endpoint-list");
-  tbody.innerHTML = ENDPOINTS.map(e => {
-    const sample = e.url.replace(/\$\{n\}/g, "9999999999");
-    return `<tr>
-      <td>${escapeHtml(e.name)}</td>
-      <td>${escapeHtml(e.type)}</td>
-      <td>${escapeHtml(e.method)}</td>
-      <td><code>${escapeHtml(sample)}</code></td>
-    </tr>`;
-  }).join("");
-}
-renderEndpoints();
-
-// ============ FIRE ============
 const $ = (id) => document.getElementById(id);
 const state = { success: [], failed: [], total: 0, done: 0 };
 
@@ -294,6 +246,10 @@ function itemEl(api, ok) {
 
 function emptyDiv(text) {
   const e = document.createElement("div"); e.className = "empty"; e.textContent = text; return e;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 }
 </script>
 </body>
