@@ -8,6 +8,9 @@ const CORS = {
   "Access-Control-Allow-Headers": "Content-Type",
 };
 
+const BATCH_SIZE = 5;
+const BATCH_DELAY_MS = 2000;
+
 function targets(num) {
   const n = num.replace(/^(?:\+?91)/, "");
   const J = (o) => JSON.stringify(o);
@@ -59,75 +62,103 @@ function splitUrl(fullUrl) {
   }
 }
 
-const json = (p, s = 200) => new Response(JSON.stringify(p, null, 2), {
-  status: s,
-  headers: { "Content-Type": "application/json; charset=utf-8", ...CORS },
-});
-
 async function call(cfg) {
   const t0 = Date.now();
   const opts = { method: cfg.method || "GET", headers: cfg.headers || {}, signal: AbortSignal.timeout(T) };
   if (cfg.body !== undefined && cfg.method !== "GET" && cfg.method !== "HEAD") opts.body = cfg.body;
   const r = await fetch(cfg.url, opts);
   const ms = Date.now() - t0;
-  const ct = r.headers.get("content-type") || "";
   const txt = await r.text();
-  let data;
-  if (ct.includes("image/") || txt.startsWith("\u0089PNG")) data = `[binary ${ct} ${txt.length}b]`;
-  else if (ct.includes("text/html") || /^\s*</.test(txt)) data = `[html ${txt.length}b]`;
-  else { try { data = JSON.parse(txt); } catch { data = txt.slice(0, 800); } }
-  if (!r.ok) { const e = new Error(`HTTP ${r.status}`); e.httpStatus = r.status; e.responseBody = data; e.durationMs = ms; throw e; }
-  return { httpStatus: r.status, durationMs: ms, data };
+  if (!r.ok) {
+    const e = new Error(`HTTP ${r.status}`);
+    e.httpStatus = r.status;
+    e.durationMs = ms;
+    throw e;
+  }
+  return { httpStatus: r.status, durationMs: ms };
 }
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export const onRequest = async ({ request }) => {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
 
   const url = new URL(request.url);
   const raw = (url.searchParams.get("num") || url.searchParams.get("phone") || "").trim();
-  if (!raw) return json({ success: false, message: "Missing ?num=<number>" }, 400);
+  if (!raw) return new Response("Missing ?num=<number>", { status: 400, headers: CORS });
   const num = raw.replace(/[\s()-]/g, "");
-  if (!/^\+?\d{7,15}$/.test(num)) return json({ success: false, message: "Invalid phone number" }, 400);
+  if (!/^\+?\d{7,15}$/.test(num)) return new Response("Invalid phone number", { status: 400, headers: CORS });
 
   const apis = targets(num);
+  const encoder = new TextEncoder();
   const t0 = Date.now();
-  const settled = await Promise.allSettled(apis.map(call));
 
-  const results = settled.map((o, i) => {
-    const cfg = apis[i];
-    const { base, endpoint } = splitUrl(cfg.url);
-    if (o.status === "fulfilled") {
-      return { api: cfg.name, type: cfg.type, method: cfg.method, base, endpoint, status: "fulfilled", httpStatus: o.value.httpStatus, durationMs: o.value.durationMs };
-    }
-    const r = o.reason;
-    const isT = r?.name === "TimeoutError" || r?.name === "AbortError";
-    return { api: cfg.name, type: cfg.type, method: cfg.method, base, endpoint, status: "rejected", httpStatus: r?.httpStatus ?? null, durationMs: r?.durationMs ?? null, error: isT ? `Timeout ${T}ms` : (r?.message || "Unknown") };
+  const stream = new ReadableStream({
+    async start(controller) {
+      const send = (obj) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
+
+      send({ event: "start", total: apis.length });
+
+      const succeeded = [];
+      const failed = [];
+
+      for (let i = 0; i < apis.length; i += BATCH_SIZE) {
+        const batch = apis.slice(i, i + BATCH_SIZE);
+        send({ event: "batch_start", batchIndex: Math.floor(i / BATCH_SIZE) + 1, count: batch.length });
+
+        const settled = await Promise.allSettled(batch.map(call));
+
+        settled.forEach((o, j) => {
+          const cfg = batch[j];
+          const { base, endpoint } = splitUrl(cfg.url);
+          if (o.status === "fulfilled") {
+            const entry = {
+              api: cfg.name, type: cfg.type, method: cfg.method,
+              base, endpoint, url: cfg.url,
+              httpStatus: o.value.httpStatus, durationMs: o.value.durationMs,
+            };
+            succeeded.push(entry);
+            send({ event: "result", status: "success", ...entry });
+          } else {
+            const r = o.reason;
+            const isT = r?.name === "TimeoutError" || r?.name === "AbortError";
+            const entry = {
+              api: cfg.name, type: cfg.type, method: cfg.method,
+              base, endpoint, url: cfg.url,
+              httpStatus: r?.httpStatus ?? null,
+              error: isT ? `Timeout ${T}ms` : (r?.message || "Unknown"),
+            };
+            failed.push(entry);
+            send({ event: "result", status: "failed", ...entry });
+          }
+        });
+
+        const isLast = i + BATCH_SIZE >= apis.length;
+        if (!isLast) {
+          send({ event: "cooldown", nextInMs: BATCH_DELAY_MS });
+          await sleep(BATCH_DELAY_MS);
+        }
+      }
+
+      send({
+        event: "done",
+        summary: {
+          total: apis.length,
+          fulfilled: succeeded.length,
+          rejected: failed.length,
+          totalDurationMs: Date.now() - t0,
+        },
+      });
+      controller.close();
+    },
   });
 
-  const succeededApis = results
-    .filter(r => r.status === "fulfilled" && (r.httpStatus ?? 0) < 400)
-    .map(r => ({ api: r.api, type: r.type, method: r.method, base: r.base, endpoint: r.endpoint, url: r.base + r.endpoint, httpStatus: r.httpStatus, durationMs: r.durationMs }));
-
-  const failedApis = results
-    .filter(r => r.status === "rejected" || (r.httpStatus ?? 0) >= 400)
-    .map(r => ({ api: r.api, type: r.type, base: r.base, endpoint: r.endpoint, error: r.error || `HTTP ${r.httpStatus}` }));
-
-  const byType = results.reduce((m, r) => {
-    (m[r.type] ??= { fulfilled: 0, rejected: 0 })[r.status]++;
-    return m;
-  }, {});
-
-  return json({
-    success: true,
-    number: num,
-    summary: {
-      total: results.length,
-      fulfilled: succeededApis.length,
-      rejected: results.length - succeededApis.length,
-      totalDurationMs: Date.now() - t0,
-      byType
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache",
+      "Connection": "keep-alive",
+      ...CORS,
     },
-    succeededApis,
-    failedApis
   });
 };
