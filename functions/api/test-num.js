@@ -39,7 +39,6 @@ function targets(num) {
     a("Airtel Thanks","SMS","https://www.airtel.in/thanks-app/otp","POST",F,J({mobile:n})),
     a("Byjus","SMS","https://byjus.com/api/otp/send","POST",F,J({phone:n})),
     a("Pristyn Care","SMS","https://www.pristyncare.com/api/otp","POST",F,J({mobile:n})),
-    a("Axis Bank","SMS","https://www.axisbank.com/api/otp","POST",F,J({phone:n})),
     a("Goibibo SMS","SMS","https://goibibo.com/api/v2/login/sendotp","POST",F,J({number:n,otpOnCall:true})),
     a("Goibibo SMS 2","SMS","https://goibibo.com/gw/login-register/v1/sendOTP","POST",F,J({mobileNumber:n})),
     a("Goibibo Call","Call","https://goibibo.com/api/v1/customers/sendOtp","POST",F,J({mobileNumber:n})),
