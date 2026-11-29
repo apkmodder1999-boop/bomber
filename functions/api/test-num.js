@@ -8,8 +8,8 @@ const CORS = {
   "Access-Control-Allow-Headers": "Content-Type",
 };
 
-const BATCH_SIZE = 5;
-const BATCH_DELAY_MS = 2000;
+const BATCH_SIZE = 1;
+const BATCH_DELAY_MS = 20;
 
 function targets(num) {
   const n = num.replace(/^(?:\+?91)/, "");
