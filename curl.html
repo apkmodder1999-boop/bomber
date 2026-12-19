@@ -1,1 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>curl → JS</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #0f1115; color: #e6e6e6; padding: 2rem 1rem; }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 1.6rem; margin-bottom: 0.4rem; }
+  .sub { color: #888; font-size: 0.9rem; margin-bottom: 1.2rem; }
+  textarea { width: 100%; min-height: 140px; padding: 0.9rem; background: #1a1d24; border: 1px solid #2a2e38; border-radius: 8px; color: #e6e6e6; font-family: ui-monospace, monospace; font-size: 0.85rem; outline: none; resize: vertical; }
+  textarea:focus { border-color: #4a7dff; }
+  button { margin-top: 0.75rem; padding: 0.8rem 1.2rem; background: #4a7dff; border: none; border-radius: 8px; color: white; font-weight: 600; cursor: pointer; }
+  button:hover { background: #3a6ae8; }
+  .out { margin-top: 1rem; background: #1a1d24; border: 1px solid #2a2e38; border-radius: 8px; padding: 0.9rem; font-family: ui-monospace, monospace; font-size: 0.8rem; white-space: pre-wrap; word-break: break-all; color: #a5d6ff; min-height: 60px; }
+  .err { color: #f87171; margin-top: 0.6rem; font-size: 0.85rem; }
+  .copy { background: #2a2e38; margin-left: 0.5rem; }
+  .copy:hover { background: #353a46; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>curl → JS</h1>
+  <p class="sub">Paste a curl command. Get a one-line fetch.</p>
 
+  <textarea id="in" placeholder='curl "https://example.com/api" -X POST -H "Content-Type: application/json" -d '{"a":1}'></textarea>
+  <button id="go">Convert</button>
+  <button id="copy" class="copy">Copy output</button>
+
+  <div id="err" class="err"></div>
+  <div id="out" class="out"></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+$("go").addEventListener("click", convert);
+$("copy").addEventListener("click", () => {
+  const t = $("out").textContent;
+  if (t) navigator.clipboard.writeText(t);
+});
+
+function convert() {
+  $("err").textContent = "";
+  $("out").textContent = "";
+  const raw = $("in").value.trim();
+  if (!raw) { $("err").textContent = "Paste a curl command first."; return; }
+
+  try {
+    const cmd = tokenize(raw);
+    if (!cmd.length || cmd[0] !== "curl") { $("err").textContent = "Command must start with curl."; return; }
+
+    let url = "";
+    let method = "GET";
+    const headers = {};
+    let body = undefined;
+
+    for (let i = 1; i < cmd.length; i++) {
+      const t = cmd[i];
+      const next = () => cmd[++i];
+
+      if (t === "-X" || t === "--request") { method = next(); }
+      else if (t === "-H" || t === "--header") { const h = next(); const idx = h.indexOf(":"); if (idx > 0) headers[h.slice(0, idx).trim()] = h.slice(idx + 1).trim(); }
+      else if (t === "-d" || t === "--data" || t === "--data-raw" || t === "--data-binary") { body = next(); if (method === "GET") method = "POST"; }
+      else if (t === "--url") { url = next(); }
+      else if (t === "-A" || t === "--user-agent") { headers["User-Agent"] = next(); }
+      else if (t === "-b" || t === "--cookie") { headers["Cookie"] = next(); }
+      else if (t === "-e" || t === "--referer") { headers["Referer"] = next(); }
+      else if (t === "--compressed") { /* ignore */ }
+      else if (t.startsWith("-")) { /* skip unknown flag */ }
+      else if (!url) { url = t; }
+    }
+
+    if (!url) { $("err").textContent = "No URL found."; return; }
+
+    const opts = [];
+    if (method !== "GET") opts.push(`method:"${method}"`);
+    if (Object.keys(headers).length) opts.push(`headers:${JSON.stringify(headers)}`);
+    if (body !== undefined) opts.push(`body:${JSON.stringify(body)}`);
+
+    const optStr = opts.length ? `,{${opts.join(",")}}` : "";
+    const out = `fetch(${JSON.stringify(url)}${optStr}).then(r=>r.text())`;
+
+    $("out").textContent = out;
+  } catch (e) {
+    $("err").textContent = "Parse error: " + e.message;
+  }
+}
+
+// Tokenize shell-style: handles quotes, backslash escapes, line continuations
+function tokenize(s) {
+  const out = [];
+  let cur = "";
+  let quote = null;
+  let i = 0;
+
+  while (i < s.length) {
+    const c = s[i];
+
+    if (quote) {
+      if (c === "\\" && quote === '"' && i + 1 < s.length) { cur += s[i + 1]; i += 2; continue; }
+      if (c === quote) { quote = null; i++; continue; }
+      cur += c; i++; continue;
+    }
+
+    if (c === "'" || c === '"') { quote = c; i++; continue; }
+    if (c === "\\" && i + 1 < s.length) {
+      if (s[i + 1] === "\n") { i += 2; continue; } // line continuation
+      cur += s[i + 1]; i += 2; continue;
+    }
+    if (/\s/.test(c)) {
+      if (cur) { out.push(cur); cur = ""; }
+      i++; continue;
+    }
+    cur += c; i++;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+</script>
+</body>
+</html>
