@@ -1,449 +1,356 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>curl / fetch → a(...) + Live Tester (Proxy)</title>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>curl/fetch → a(...) + Tester</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: system-ui, sans-serif; background: #0f1115; color: #e6e6e6; padding: 2rem 1rem; }
-  .wrap { max-width: 1000px; margin: 0 auto; }
-  h1 { font-size: 1.6rem; margin-bottom: 0.4rem; }
-  .sub { color: #888; font-size: 0.9rem; margin-bottom: 1.2rem; }
-  h2 { font-size: 1.1rem; margin: 1.5rem 0 0.6rem; }
-  textarea { width: 100%; min-height: 160px; padding: 0.9rem; background: #1a1d24; border: 1px solid #2a2e38; border-radius: 8px; color: #e6e6e6; font-family: ui-monospace, monospace; font-size: 0.82rem; outline: none; resize: vertical; }
-  textarea:focus { border-color: #4a7dff; }
-  button { margin-top: 0.65rem; padding: 0.75rem 1.15rem; background: #4a7dff; border: none; border-radius: 8px; color: white; font-weight: 600; cursor: pointer; font-size: 0.9rem; }
-  button:hover:not(:disabled) { background: #3a6ae8; }
-  button:disabled { opacity: 0.5; cursor: not-allowed; }
-  .secondary { background: #2a2e38; margin-left: 0.5rem; }
-  .secondary:hover:not(:disabled) { background: #353a46; }
-  .testbtn { background: #16a34a; margin-left: 0.5rem; }
-  .testbtn:hover:not(:disabled) { background: #15803d; }
-  .out { margin-top: 1rem; background: #1a1d24; border: 1px solid #2a2e38; border-radius: 8px; padding: 0.9rem; font-family: ui-monospace, monospace; font-size: 0.8rem; white-space: pre-wrap; word-break: break-all; color: #a5d6ff; min-height: 55px; }
-  .err { color: #f87171; margin-top: 0.6rem; font-size: 0.85rem; }
-  .row-actions { display: flex; flex-wrap: wrap; align-items: center; }
-  .test-box { margin-top: 1rem; background: #141820; border: 1px solid #2a2e38; border-radius: 10px; padding: 1rem; }
-  .verdict { font-size: 1rem; font-weight: 700; padding: 0.65rem 0.9rem; border-radius: 8px; margin-bottom: 0.8rem; }
-  .verdict.open { background: rgba(74,222,128,0.14); color: #4ade80; border: 1px solid rgba(74,222,128,0.3); }
-  .verdict.moderate { background: rgba(251,191,36,0.14); color: #fbbf24; border: 1px solid rgba(251,191,36,0.3); }
-  .verdict.tight { background: rgba(248,113,113,0.14); color: #f87171; border: 1px solid rgba(248,113,113,0.3); }
-  .kv { display: grid; grid-template-columns: 150px 1fr; gap: 0.35rem 0.8rem; font-size: 0.82rem; margin-bottom: 0.8rem; }
-  .kv .k { color: #888; }
-  .kv .v { font-family: ui-monospace, monospace; color: #ccc; word-break: break-all; }
-  .checks { list-style: none; font-size: 0.82rem; display: flex; flex-direction: column; gap: 0.3rem; }
-  .checks li { padding: 0.35rem 0.6rem; border-radius: 6px; background: #1a1d24; border: 1px solid #2a2e38; }
-  .checks li.pass { color: #4ade80; }
-  .checks li.fail { color: #f87171; }
-  .checks li.warn { color: #fbbf24; }
-  .resp-preview { margin-top: 0.75rem; max-height: 220px; overflow: auto; background: #0f1115; border: 1px solid #2a2e38; border-radius: 6px; padding: 0.7rem; font-family: ui-monospace, monospace; font-size: 0.78rem; color: #a5d6ff; white-space: pre-wrap; word-break: break-all; }
-  .test-url { font-family: ui-monospace, monospace; font-size: 0.78rem; color: #888; margin-bottom: 0.5rem; word-break: break-all; }
-  .via { font-size: 0.72rem; padding: 0.15rem 0.45rem; border-radius: 4px; background: rgba(74,127,255,0.15); color: #7aa2ff; margin-left: 0.4rem; }
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:#0f1115;color:#e6e6e6;padding:1.5rem 1rem}
+.wrap{max-width:1000px;margin:0 auto}
+h1{font-size:1.5rem;margin-bottom:.3rem}
+.sub{color:#888;font-size:.85rem;margin-bottom:1rem}
+h2{font-size:1rem;margin:1.2rem 0 .5rem}
+textarea{width:100%;min-height:150px;padding:.8rem;background:#1a1d24;border:1px solid #2a2e38;border-radius:8px;color:#e6e6e6;font-family:ui-monospace,monospace;font-size:.8rem;outline:none;resize:vertical}
+textarea:focus{border-color:#4a7dff}
+button{margin:.6rem .4rem 0 0;padding:.7rem 1rem;background:#4a7dff;border:0;border-radius:8px;color:#fff;font-weight:600;cursor:pointer;font-size:.88rem}
+button:disabled{opacity:.5;cursor:not-allowed}
+.secondary{background:#2a2e38}.testbtn{background:#16a34a}
+.out{margin-top:.8rem;background:#1a1d24;border:1px solid #2a2e38;border-radius:8px;padding:.8rem;font-family:ui-monospace,monospace;font-size:.78rem;white-space:pre-wrap;word-break:break-all;color:#a5d6ff;min-height:50px}
+.err{color:#f87171;margin-top:.5rem;font-size:.82rem}
+.test-box{margin-top:.8rem;background:#141820;border:1px solid #2a2e38;border-radius:10px;padding:.9rem}
+.verdict{font-weight:700;padding:.6rem .8rem;border-radius:8px;margin-bottom:.7rem;font-size:.92rem}
+.verdict.open{background:rgba(74,222,128,.14);color:#4ade80;border:1px solid rgba(74,222,128,.3)}
+.verdict.moderate{background:rgba(251,191,36,.14);color:#fbbf24;border:1px solid rgba(251,191,36,.3)}
+.verdict.tight{background:rgba(248,113,113,.14);color:#f87171;border:1px solid rgba(248,113,113,.3)}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:.3rem .7rem;font-size:.78rem;margin-bottom:.7rem}
+.kv .k{color:#888}.kv .v{font-family:ui-monospace,monospace;color:#ccc;word-break:break-all}
+.checks{list-style:none;display:flex;flex-direction:column;gap:.25rem;font-size:.78rem}
+.checks li{padding:.3rem .55rem;border-radius:6px;background:#1a1d24;border:1px solid #2a2e38}
+.checks li.pass{color:#4ade80}.checks li.fail{color:#f87171}.checks li.warn{color:#fbbf24}
+.resp-preview{margin-top:.6rem;max-height:200px;overflow:auto;background:#0f1115;border:1px solid #2a2e38;border-radius:6px;padding:.6rem;font-family:ui-monospace,monospace;font-size:.75rem;color:#a5d6ff;white-space:pre-wrap;word-break:break-all}
+.test-url{font-family:ui-monospace,monospace;font-size:.75rem;color:#888;margin-bottom:.4rem;word-break:break-all}
+.via{font-size:.7rem;padding:.12rem .4rem;border-radius:4px;background:rgba(74,127,255,.15);color:#7aa2ff;margin-left:.4rem}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>curl / fetch → <code>a(...)</code> + Live Tester</h1>
-  <p class="sub">Paste <b>Copy as cURL</b> or <b>Copy as fetch</b>. Test through <code>/api/proxy</code> (server-side), then copy <code>a(...)</code> with <code>${n}</code>.</p>
-
-  <h2>Paste cURL or fetch(...)</h2>
-  <textarea id="in" placeholder='Paste cURL or fetch("https://...", {...}) here'></textarea>
-
-  <div class="row-actions">
-    <button id="test" class="testbtn">Test Fetch (Live)</button>
-    <button id="go">Convert → a(...)</button>
-    <button id="copy" class="secondary">Copy a(...) output</button>
-  </div>
-
-  <div id="err" class="err"></div>
-  <div id="out" class="out"></div>
-  <div id="testResult"></div>
+<h1>curl / fetch → <code>a(...)</code> + Live Tester</h1>
+<p class="sub">Paste Copy as cURL or fetch. Test via <code>/api/proxy</code>, then copy <code>a(...)</code> with real <code>n</code>.</p>
+<textarea id="in" placeholder='Paste cURL or fetch("https://...", {...}) here'></textarea>
+<div>
+<button id="test" class="testbtn">Test Fetch (Live)</button>
+<button id="go">Convert → a(...)</button>
+<button id="copy" class="secondary">Copy a(...) output</button>
+</div>
+<div id="err" class="err"></div>
+<div id="out" class="out"></div>
+<div id="testResult"></div>
 </div>
 
 <script>
-const $ = (id) => document.getElementById(id);
+const $=id=>document.getElementById(id);
+const KEEP=new Set(["content-type","authorization","cookie","origin","referer","user-agent","x-requested-with","x-csrf-token","x-xsrf-token","x-request-id","x-device-id","request_id","request-signature","device_id","deviceid","session_id","sessionid","app_version","appversion","platform","source","tenant","next-action","next-router-state-tree","x-deployment-id","baggage","sentry-trace","accept","accept-language"]);
+const TOK="__PN__";
 
-const KEEP = new Set([
-  "content-type", "authorization", "cookie",
-  "origin", "referer", "user-agent",
-  "x-requested-with", "x-csrf-token", "x-xsrf-token",
-  "x-request-id", "x-device-id", "request_id", "request-signature",
-  "device_id", "deviceid", "session_id", "sessionid",
-  "app_version", "appversion", "platform", "source", "tenant",
-  "next-action", "next-router-state-tree", "x-deployment-id",
-  "baggage", "sentry-trace", "accept", "accept-language"
-]);
+function cleanCookie(r){if(!r)return"";return r.split(";").map(s=>s.trim()).filter(s=>s&&!/^(_ga|_gid|_gat|_clck|_ga_|__utm|_fbp|_fbc)/.test(s)).join("; ")}
 
-function cleanCookie(raw) {
-  if (!raw) return "";
-  return raw
-    .split(";")
-    .map(s => s.trim())
-    .filter(s => s && !/^(_ga|_gid|_gat|_clck|_ga_|__utm|_fbp|_fbc)/.test(s))
-    .join("; ");
+function repPhones(s){
+  return String(s).replace(/\b(?:(?:\+?91))?([6-9]\d{9})\b/g,(m,d)=>m.slice(0,m.length-d.length)+TOK);
+}
+function deepRep(o){
+  if(typeof o==="string")return repPhones(o);
+  if(Array.isArray(o))return o.map(deepRep);
+  if(o&&typeof o==="object"){const r={};for(const[k,v]of Object.entries(o))r[k]=deepRep(v);return r}
+  return o;
+}
+function escTpl(p){
+  return p.replace(/\\/g,"\\\\").replace(/`/g,"\\`").replace(/\$\{/g,"\\${").replace(/\r/g,"\\r").replace(/\n/g,"\\n").replace(/\t/g,"\\t");
+}
+function tpl(str){
+  return "`"+str.split(TOK).map(escTpl).join("${n}")+"`";
+}
+function jsVal(v){
+  if(typeof v==="string"){
+    if(v===TOK)return "n";
+    if(v.includes(TOK))return tpl(v);
+    return JSON.stringify(v);
+  }
+  if(v===null)return "null";
+  if(typeof v==="number"||typeof v==="boolean")return String(v);
+  if(Array.isArray(v))return "["+v.map(jsVal).join(",")+"]";
+  if(typeof v==="object")return "{"+Object.entries(v).map(([k,x])=>JSON.stringify(k)+":"+jsVal(x)).join(",")+"}";
+  return "undefined";
 }
 
-$("go").addEventListener("click", convert);
-$("copy").addEventListener("click", () => {
-  const t = $("out").textContent;
-  if (t) navigator.clipboard.writeText(t);
-});
-$("test").addEventListener("click", runSecurityTest);
-
-function getParsedConfig() {
-  const raw = $("in").value.trim();
-  if (!raw) throw new Error("Paste a cURL or fetch command first.");
-  let cfg;
-  if (/^curl\b/i.test(raw)) {
-    cfg = parseCurl(raw);
-  } else if (/fetch\s*\(/i.test(raw)) {
-    cfg = parseFetch(raw);
-  } else {
-    throw new Error("Input must start with curl or contain fetch(...)");
-  }
-  return cfg;
-}
-
-function convert() {
-  $("err").textContent = "";
-  $("out").textContent = "";
-  try {
-    const cfg = getParsedConfig();
-    const phoneRegex = /\b(?:\+?91)?[6-9]\d{9}\b/g;
-
-    const finalHeaders = {};
-    for (const [k, v] of Object.entries(cfg.headers || {})) {
-      const lk = k.toLowerCase();
-      if (!KEEP.has(lk)) continue;
-      finalHeaders[lk] = lk === "cookie" ? cleanCookie(v) : v;
+function tokenize(s){
+  const out=[];let cur="",q=null,i=0;
+  while(i<s.length){
+    const c=s[i];
+    if(q){
+      if(c==="\\"&&q==='"'&&i+1<s.length){cur+=s[i+1];i+=2;continue}
+      if(c===q){q=null;i++;continue}
+      cur+=c;i++;continue;
     }
-
-    let bodyOut = cfg.body;
-    if (cfg.body !== undefined && cfg.body !== null) {
-      const bodyWithN = String(cfg.body).replace(phoneRegex, "${n}");
-      try {
-        const parsed = JSON.parse(bodyWithN);
-        bodyOut = "J(" + JSON.stringify(parsed) + ")";
-      } catch {
-        bodyOut = "`" + bodyWithN.replace(/`/g, "\\`") + "`";
-      }
+    if(c==="'"||c==='"'){q=c;i++;continue}
+    if(c==="\\"&&i+1<s.length){
+      if(s[i+1]==="\n"){i+=2;continue}
+      cur+=s[i+1];i+=2;continue;
     }
-
-    const cleanUrl = cfg.url.replace(phoneRegex, "${n}");
-
-    let name = "API";
-    try {
-      const host = new URL(cleanUrl.replace(/\$\{n\}/g, "9999999999")).hostname.replace(/^www\./, "");
-      name = host.split(".")[0];
-      name = name.charAt(0).toUpperCase() + name.slice(1);
-    } catch {}
-
-    let type = "SMS";
-    if (cfg.body && /voice|call/i.test(cfg.body)) type = "Call";
-    if (cfg.body && /whatsapp/i.test(cfg.body)) type = "WhatsApp";
-
-    const hStr = Object.keys(finalHeaders).length ? JSON.stringify(finalHeaders) : "{}";
-    const parts = [`"${name}"`, `"${type}"`, `"${cleanUrl}"`, `"${cfg.method}"`, hStr];
-    if (bodyOut !== undefined) parts.push(bodyOut);
-
-    $("out").textContent = `a(${parts.join(",")})`;
-  } catch (e) {
-    $("err").textContent = "Parse error: " + e.message;
+    if(/\s/.test(c)){if(cur){out.push(cur);cur=""}i++;continue}
+    cur+=c;i++;
   }
-}
-
-async function runSecurityTest() {
-  $("err").textContent = "";
-  $("testResult").innerHTML = "";
-
-  let cfg;
-  try {
-    cfg = getParsedConfig();
-  } catch (e) {
-    $("err").textContent = e.message;
-    return;
-  }
-
-  const btn = $("test");
-  btn.disabled = true;
-  btn.textContent = "Testing…";
-
-  const checks = [];
-  const t0 = performance.now();
-  let status = 0, statusText = "", respText = "", respHeaders = {}, corsBlocked = false, networkError = null, viaProxy = false;
-
-  // ---- Try server-side proxy first ----
-  try {
-    const pres = await fetch("/api/proxy", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        url: cfg.url,
-        method: cfg.method || "GET",
-        headers: cfg.headers || {},
-        body: cfg.body,
-      }),
-    });
-
-    if (pres.ok) {
-      const data = await pres.json();
-      viaProxy = true;
-      status = data.status || 0;
-      statusText = data.statusText || "";
-      respHeaders = data.headers || {};
-      respText = data.body || "";
-      if (data.error) networkError = data.error;
-    } else {
-      throw new Error("proxy unavailable");
-    }
-  } catch {
-    // ---- Fallback: direct browser fetch ----
-    const liveHeaders = {};
-    for (const [k, v] of Object.entries(cfg.headers || {})) {
-      const lk = k.toLowerCase();
-      if (["cookie","user-agent","origin","referer","host","content-length","sec-ch-ua","sec-ch-ua-mobile","sec-ch-ua-platform","sec-fetch-dest","sec-fetch-mode","sec-fetch-site"].includes(lk)) continue;
-      liveHeaders[k] = v;
-    }
-    try {
-      const res = await fetch(cfg.url, {
-        method: cfg.method || "GET",
-        headers: liveHeaders,
-        body: cfg.method !== "GET" && cfg.method !== "HEAD" && cfg.body !== undefined ? cfg.body : undefined,
-        mode: "cors",
-        credentials: "include",
-        redirect: "follow",
-      });
-      status = res.status;
-      statusText = res.statusText;
-      res.headers.forEach((v, k) => { respHeaders[k.toLowerCase()] = v; });
-      respText = await res.text();
-    } catch (e) {
-      corsBlocked = /Failed to fetch|CORS|NetworkError/i.test(String(e)) || e.name === "TypeError";
-      networkError = e.message || String(e);
-    }
-  }
-
-  const ms = Math.round(performance.now() - t0);
-  const h = respHeaders;
-
-  // ---- Analysis ----
-  if (corsBlocked) {
-    checks.push({ level: "warn", text: `CORS / network block (${networkError}). Proxy deploy karke /api/proxy se test kar.` });
-  } else if (viaProxy) {
-    checks.push({ level: "pass", text: "Server-side proxy se response mila — CORS bypass ho gaya." });
-  } else {
-    checks.push({ level: "pass", text: "CORS allowed from browser context." });
-  }
-
-  if (status >= 200 && status < 300) {
-    checks.push({ level: "pass", text: `HTTP ${status} ${statusText} in ${ms}ms — accepted.` });
-  } else if (status === 401 || status === 403) {
-    checks.push({ level: "fail", text: `HTTP ${status} ${statusText} — blocked (auth/CSRF/WAF).` });
-  } else if (status === 404) {
-    checks.push({ level: "fail", text: `HTTP 404 — endpoint missing or wrong path.` });
-  } else if (status === 429) {
-    checks.push({ level: "warn", text: `HTTP 429 — rate limited.` });
-  } else if (status >= 500) {
-    checks.push({ level: "warn", text: `HTTP ${status} — server error.` });
-  } else if (status > 0) {
-    checks.push({ level: "warn", text: `HTTP ${status} ${statusText}.` });
-  } else if (networkError) {
-    checks.push({ level: "fail", text: `Network error: ${networkError}` });
-  }
-
-  const serverHeader = (h["server"] || "").toLowerCase();
-  if (serverHeader.includes("cloudflare") || h["cf-ray"]) {
-    checks.push({ level: "warn", text: `Cloudflare detected (cf-ray: ${h["cf-ray"] || "present"}).` });
-  }
-  if (/cloudflare|attention required|captcha|challenge/i.test(respText.slice(0, 2000))) {
-    checks.push({ level: "fail", text: "Response body Cloudflare/WAF challenge jaisa hai." });
-  }
-  if (h["x-sucuri-block"]) checks.push({ level: "fail", text: "Sucuri WAF block header present." });
-
-  if (/csrf|xsrf|invalid token|token expired/i.test(respText)) {
-    checks.push({ level: "warn", text: "Body mentions CSRF/XSRF/token — may need valid session token." });
-  }
-  if (h["set-cookie"]) {
-    checks.push({ level: "pass", text: "Set-Cookie present — server tracked session." });
-  }
-  if (/otp|sent|success|true/i.test(respText) && status >= 200 && status < 300) {
-    checks.push({ level: "pass", text: "Response OTP/success confirmation jaisa hai." });
-  }
-  if (/rate limit|too many|try again/i.test(respText)) {
-    checks.push({ level: "warn", text: "Body mentions rate-limit / try-again." });
-  }
-  if (/invalid|error|failed|unauthorized|forbidden/i.test(respText) && status < 300) {
-    checks.push({ level: "warn", text: "HTTP 2xx but body says invalid/error." });
-  }
-
-  const failCount = checks.filter(c => c.level === "fail").length;
-  const warnCount = checks.filter(c => c.level === "warn").length;
-
-  let verdictClass = "open", verdictText = "";
-  if (failCount > 0 || status === 401 || status === 403 || status === 404) {
-    verdictClass = "tight";
-    verdictText = "🔒 TIGHT SECURITY / BLOCKED — needs valid token/session or headers, or WAF blocks.";
-  } else if (status >= 200 && status < 300) {
-    verdictClass = "open";
-    verdictText = "✅ OPEN — accepted. Safe to add to test-num.js.";
-  } else if (corsBlocked || warnCount >= 2 || status === 429) {
-    verdictClass = "moderate";
-    verdictText = "⚠️ MODERATE — works server-side, may need specific headers/cookies.";
-  } else {
-    verdictClass = "moderate";
-    verdictText = "⚠️ UNCERTAIN — check status and body preview below.";
-  }
-
-  renderTestResult({ verdictClass, verdictText, status, statusText, ms, checks, respText, respHeaders, url: cfg.url, viaProxy });
-  btn.disabled = false;
-  btn.textContent = "Test Fetch (Live)";
-}
-
-function renderTestResult({ verdictClass, verdictText, status, statusText, ms, checks, respText, respHeaders, url, viaProxy }) {
-  const items = checks.map(c => `<li class="${c.level}">${escapeHtml(c.text)}</li>`).join("");
-  const bodyPreview = respText ? escapeHtml(respText.slice(0, 2000)) + (respText.length > 2000 ? "\n… (truncated)" : "") : "(empty response)";
-
-  $("testResult").innerHTML = `
-    <div class="test-box">
-      <div class="verdict ${verdictClass}">${verdictText}</div>
-      <div class="test-url">${escapeHtml(url)}${viaProxy ? '<span class="via">via /api/proxy</span>' : ""}</div>
-      <div class="kv">
-        <div class="k">Status</div><div class="v">${status || "—"} ${escapeHtml(statusText)}</div>
-        <div class="k">Duration</div><div class="v">${ms}ms</div>
-        <div class="k">Server</div><div class="v">${escapeHtml(respHeaders["server"] || "—")}</div>
-        <div class="k">Content-Type</div><div class="v">${escapeHtml(respHeaders["content-type"] || "—")}</div>
-      </div>
-      <ul class="checks">${items}</ul>
-      <div class="resp-preview">${bodyPreview}</div>
-    </div>
-  `;
-}
-
-// ================= PARSERS =================
-function parseCurl(raw) {
-  const cmd = tokenize(raw);
-  if (!cmd.length || cmd[0] !== "curl") throw new Error("Not curl");
-  let url = "", method = "GET", body;
-  const headers = {};
-
-  for (let i = 1; i < cmd.length; i++) {
-    const t = cmd[i];
-    const next = () => cmd[++i];
-
-    if (t === "-X" || t === "--request") method = next();
-    else if (t === "-H" || t === "--header") {
-      const h = next(); const idx = h.indexOf(":");
-      if (idx > 0) headers[h.slice(0, idx).trim()] = h.slice(idx + 1).trim();
-    }
-    else if (t === "-d" || t === "--data" || t === "--data-raw" || t === "--data-binary") { body = next(); if (method === "GET") method = "POST"; }
-    else if (t === "--url") url = next();
-    else if (t === "-A" || t === "--user-agent") headers["user-agent"] = next();
-    else if (t === "-b" || t === "--cookie") headers["cookie"] = next();
-    else if (t === "-e" || t === "--referer") headers["referer"] = next();
-    else if (t.startsWith("-")) { /* skip */ }
-    else if (!url) url = t;
-  }
-  if (!url) throw new Error("No URL in curl");
-  return { url, method, headers, body };
-}
-
-function tokenize(s) {
-  const out = []; let cur = ""; let quote = null; let i = 0;
-  while (i < s.length) {
-    const c = s[i];
-    if (quote) {
-      if (c === "\\" && quote === '"' && i + 1 < s.length) { cur += s[i + 1]; i += 2; continue; }
-      if (c === quote) { quote = null; i++; continue; }
-      cur += c; i++; continue;
-    }
-    if (c === "'" || c === '"') { quote = c; i++; continue; }
-    if (c === "\\" && i + 1 < s.length) {
-      if (s[i + 1] === "\n") { i += 2; continue; }
-      cur += s[i + 1]; i += 2; continue;
-    }
-    if (/\s/.test(c)) { if (cur) { out.push(cur); cur = ""; } i++; continue; }
-    cur += c; i++;
-  }
-  if (cur) out.push(cur);
+  if(cur)out.push(cur);
   return out;
 }
 
-function parseFetch(raw) {
-  const start = raw.indexOf("fetch");
-  if (start === -1) throw new Error("No fetch found");
+function parseCurl(raw){
+  const cmd=tokenize(raw);
+  if(!cmd.length||cmd[0]!=="curl")throw new Error("Not curl");
+  let url="",method="GET",body;const headers={};
+  for(let i=1;i<cmd.length;i++){
+    const t=cmd[i],next=()=>cmd[++i];
+    if(t==="-X"||t==="--request")method=next();
+    else if(t==="-H"||t==="--header"){
+      const h=next(),idx=h.indexOf(":");
+      if(idx>0)headers[h.slice(0,idx).trim()]=h.slice(idx+1).trim();
+    }
+    else if(t==="-d"||t==="--data"||t==="--data-raw"||t==="--data-binary"){body=next();if(method==="GET")method="POST"}
+    else if(t==="--url")url=next();
+    else if(t==="-A"||t==="--user-agent")headers["user-agent"]=next();
+    else if(t==="-b"||t==="--cookie")headers["cookie"]=next();
+    else if(t==="-e"||t==="--referer")headers["referer"]=next();
+    else if(t.startsWith("-")){}
+    else if(!url)url=t;
+  }
+  if(!url)throw new Error("No URL");
+  return{url,method,headers,body};
+}
 
-  let i = raw.indexOf("(", start);
-  if (i === -1) throw new Error("No ( after fetch");
+function splitTop(s){
+  const out=[];let cur="",q=null,d=0;
+  for(let i=0;i<s.length;i++){
+    const c=s[i];
+    if(q){
+      cur+=c;
+      if(c==="\\"&&i+1<s.length){cur+=s[++i];continue}
+      if(c===q)q=null;
+      continue;
+    }
+    if(c==="'"||c==='"'||c==="`"){q=c;cur+=c;continue}
+    if("{[(".includes(c)){d++;cur+=c;continue}
+    if("}])".includes(c)){d--;cur+=c;continue}
+    if(c===","&&d===0){out.push(cur);cur="";continue}
+    cur+=c;
+  }
+  if(cur.trim())out.push(cur);
+  return out;
+}
+
+function evalStr(s){
+  if((s[0]==='"'&&s.endsWith('"'))||(s[0]==="'"&&s.endsWith("'"))||(s[0]==="`"&&s.endsWith("`")))
+    return new Function("return "+s)();
+  throw new Error("URL not string");
+}
+
+function parseFetch(raw){
+  const st=raw.indexOf("fetch");
+  if(st===-1)throw new Error("No fetch");
+  let i=raw.indexOf("(",st);
+  if(i===-1)throw new Error("No (");
   i++;
-
-  let depth = 1, quote = null, end = -1;
-  for (; i < raw.length; i++) {
-    const c = raw[i];
-    if (quote) {
-      if (c === "\\") { i++; continue; }
-      if (c === quote) quote = null;
+  let depth=1,q=null,end=-1;
+  for(;i<raw.length;i++){
+    const c=raw[i];
+    if(q){
+      if(c==="\\"){i++;continue}
+      if(c===q)q=null;
       continue;
     }
-    if (c === "'" || c === '"' || c === "`") { quote = c; continue; }
-    if (c === "(") depth++;
-    else if (c === ")") { depth--; if (depth === 0) { end = i; break; } }
+    if(c==="'"||c==='"'||c==="`"){q=c;continue}
+    if(c==="(")depth++;
+    else if(c===")"){depth--;if(depth===0){end=i;break}}
   }
-  if (end === -1) throw new Error("Unbalanced fetch(...)");
-
-  const inner = raw.slice(raw.indexOf("(", start) + 1, end).trim();
-  const args = splitTopLevel(inner);
-  if (args.length === 0) throw new Error("No args");
-
-  const url = evalString(args[0].trim());
-
-  let opts = {};
-  if (args[1]) {
-    const objSrc = args[1].trim();
-    opts = new Function("return (" + objSrc + ")")();
-  }
-
-  const method = (opts.method || "GET").toUpperCase();
-  const headers = opts.headers || {};
-  let body = opts.body;
-  if (typeof body === "string") {
-    try { body = JSON.stringify(JSON.parse(body)); } catch {}
-  } else if (body && typeof body === "object") {
-    body = JSON.stringify(body);
-  }
-
-  return { url, method, headers, body };
+  if(end===-1)throw new Error("Unbalanced");
+  const inner=raw.slice(raw.indexOf("(",st)+1,end).trim();
+  const args=splitTop(inner);
+  if(!args.length)throw new Error("No args");
+  const url=evalStr(args[0].trim());
+  let opts={};
+  if(args[1])opts=new Function("return ("+args[1].trim()+")")();
+  const method=(opts.method||"GET").toUpperCase();
+  const headers=opts.headers||{};
+  let body=opts.body;
+  if(typeof body==="string"){try{body=JSON.stringify(JSON.parse(body))}catch{}}
+  else if(body&&typeof body==="object")body=JSON.stringify(body);
+  return{url,method,headers,body};
 }
 
-function evalString(s) {
-  if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'")) || (s.startsWith("`") && s.endsWith("`"))) {
-    return new Function("return " + s)();
-  }
-  throw new Error("URL arg not a string literal");
+function getCfg(){
+  const raw=$("in").value.trim();
+  if(!raw)throw new Error("Paste cURL or fetch first");
+  if(/^curl\b/i.test(raw))return parseCurl(raw);
+  if(/fetch\s*\(/i.test(raw))return parseFetch(raw);
+  throw new Error("Input must be curl or fetch(...)");
 }
 
-function splitTopLevel(s) {
-  const out = []; let cur = ""; let quote = null; let depth = 0;
-  for (let i = 0; i < s.length; i++) {
-    const c = s[i];
-    if (quote) {
-      cur += c;
-      if (c === "\\" && i + 1 < s.length) { cur += s[++i]; continue; }
-      if (c === quote) quote = null;
-      continue;
+function convert(){
+  $("err").textContent="";$("out").textContent="";
+  try{
+    const cfg=getCfg();
+    const headers={};
+    for(const[k,v]of Object.entries(cfg.headers||{})){
+      const lk=k.toLowerCase();
+      if(!KEEP.has(lk))continue;
+      headers[lk]=lk==="cookie"?cleanCookie(v):v;
     }
-    if (c === "'" || c === '"' || c === "`") { quote = c; cur += c; continue; }
-    if (c === "{" || c === "[" || c === "(") { depth++; cur += c; continue; }
-    if (c === "}" || c === "]" || c === ")") { depth--; cur += c; continue; }
-    if (c === "," && depth === 0) { out.push(cur); cur = ""; continue; }
-    cur += c;
+    const urlR=repPhones(cfg.url);
+    const urlOut=urlR.includes(TOK)?tpl(urlR):JSON.stringify(urlR);
+    let bodyOut;
+    if(cfg.body!==undefined&&cfg.body!==null){
+      let parsed=null,isJson=false;
+      try{parsed=JSON.parse(cfg.body);isJson=true}catch{}
+      if(isJson)bodyOut="J("+jsVal(deepRep(parsed))+")";
+      else bodyOut=tpl(repPhones(cfg.body));
+    }
+    let name="API";
+    try{
+      const h=new URL(cfg.url).hostname.replace(/^www\./,"");
+      name=h.split(".")[0];
+      name=name.charAt(0).toUpperCase()+name.slice(1);
+    }catch{}
+    let type="SMS";
+    if(cfg.body&&/voice|call/i.test(cfg.body))type="Call";
+    if(cfg.body&&/whatsapp/i.test(cfg.body))type="WhatsApp";
+    const hStr=Object.keys(headers).length?JSON.stringify(headers):"{}";
+    const parts=[JSON.stringify(name),JSON.stringify(type),urlOut,JSON.stringify(cfg.method||"GET"),hStr];
+    if(bodyOut!==undefined)parts.push(bodyOut);
+    $("out").textContent=`a(${parts.join(",")})`;
+  }catch(e){
+    $("err").textContent="Parse error: "+e.message;
   }
-  if (cur.trim()) out.push(cur);
-  return out;
 }
 
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+async function runSecurityTest(){
+  $("err").textContent="";$("testResult").innerHTML="";
+  let cfg;
+  try{cfg=getCfg()}catch(e){$("err").textContent=e.message;return}
+  const btn=$("test");
+  btn.disabled=true;btn.textContent="Testing…";
+
+  const checks=[];
+  const t0=performance.now();
+  let status=0,statusText="",respText="",respHeaders={},corsBlocked=false,networkError=null,viaProxy=false;
+
+  try{
+    const pres=await fetch("/api/proxy",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({url:cfg.url,method:cfg.method||"GET",headers:cfg.headers||{},body:cfg.body})
+    });
+    if(!pres.ok)throw new Error("proxy unavailable");
+    const data=await pres.json();
+    viaProxy=true;
+    status=data.status||0;
+    statusText=data.statusText||"";
+    respHeaders=data.headers||{};
+    respText=data.body||"";
+    if(data.error)networkError=data.error;
+  }catch{
+    const live={};
+    for(const[k,v]of Object.entries(cfg.headers||{})){
+      const lk=k.toLowerCase();
+      if(["cookie","user-agent","origin","referer","host","content-length","sec-ch-ua","sec-ch-ua-mobile","sec-ch-ua-platform","sec-fetch-dest","sec-fetch-mode","sec-fetch-site"].includes(lk))continue;
+      live[k]=v;
+    }
+    try{
+      const res=await fetch(cfg.url,{
+        method:cfg.method||"GET",
+        headers:live,
+        body:cfg.method!=="GET"&&cfg.method!=="HEAD"&&cfg.body!==undefined?cfg.body:undefined,
+        mode:"cors",credentials:"include",redirect:"follow"
+      });
+      status=res.status;statusText=res.statusText;
+      res.headers.forEach((v,k)=>respHeaders[k.toLowerCase()]=v);
+      respText=await res.text();
+    }catch(e){
+      corsBlocked=/Failed to fetch|CORS|NetworkError/i.test(String(e))||e.name==="TypeError";
+      networkError=e.message||String(e);
+    }
+  }
+
+  const ms=Math.round(performance.now()-t0);
+  const ct=(respHeaders["content-type"]||"").toLowerCase();
+
+  if(corsBlocked)checks.push({level:"warn",text:`CORS/network block (${networkError})`});
+  else if(viaProxy)checks.push({level:"pass",text:"Server-side proxy se response mila (CORS bypass)"});
+  else checks.push({level:"pass",text:"CORS allowed"});
+
+  if(status>=200&&status<300)checks.push({level:"pass",text:`HTTP ${status} ${statusText} in ${ms}ms`});
+  else if(status===401||status===403)checks.push({level:"fail",text:`HTTP ${status} — blocked (auth/CSRF/WAF)`});
+  else if(status===404)checks.push({level:"fail",text:"HTTP 404 — wrong path"});
+  else if(status===429)checks.push({level:"warn",text:"HTTP 429 — rate limited"});
+  else if(status>=500)checks.push({level:"warn",text:`HTTP ${status} — server error`});
+  else if(status>0)checks.push({level:"warn",text:`HTTP ${status} ${statusText}`});
+  else if(networkError)checks.push({level:"fail",text:`Network error: ${networkError}`});
+
+  if(ct.includes("text/html")&&status>=200&&status<300&&!/otp|success/i.test(respText.slice(0,800)))
+    checks.push({level:"fail",text:"HTML page (SPA catch-all) — OTP nahi gaya"});
+  if(/invalid.*(mobile|phone|number)|(mobile|phone|number).*invalid/i.test(respText))
+    checks.push({level:"fail",text:"Body: invalid mobile/phone — OTP nahi gaya"});
+  if(/csrf|xsrf|invalid token|token expired/i.test(respText))
+    checks.push({level:"fail",text:"CSRF/XSRF/token invalid"});
+  if(/captcha|challenge|attention required/i.test(respText.slice(0,2000)))
+    checks.push({level:"fail",text:"Captcha/WAF challenge page"});
+  if(respHeaders["x-sucuri-block"])checks.push({level:"fail",text:"Sucuri WAF block"});
+  if((respHeaders["server"]||"").toLowerCase().includes("cloudflare")||respHeaders["cf-ray"])
+    checks.push({level:"warn",text:`Cloudflare (${respHeaders["cf-ray"]||"present"})`});
+  if(respHeaders["set-cookie"])checks.push({level:"pass",text:"Set-Cookie present"});
+  if(/rate limit|too many|try again/i.test(respText))
+    checks.push({level:"warn",text:"Rate-limit body"});
+
+  const looksOtp=/otp|sent|success|true/i.test(respText)&&status>=200&&status<300;
+  if(looksOtp)checks.push({level:"pass",text:"Response OTP/success jaisa"});
+
+  const failN=checks.filter(c=>c.level==="fail").length;
+  const warnN=checks.filter(c=>c.level==="warn").length;
+  let vc="open",vt="";
+  if(failN>0||status===401||status===403||status===404){
+    vc="tight";vt="🔒 TIGHT / NO OTP — reject hua";
+  }else if(status>=200&&status<300&&(looksOtp||!ct.includes("text/html"))){
+    vc="open";vt="✅ OPEN — accepted, response API jaisa";
+  }else if(corsBlocked||warnN>=2||status===429){
+    vc="moderate";vt="⚠️ MODERATE — server-side try karo, headers/cookies dhyan";
+  }else{
+    vc="moderate";vt="⚠️ UNCERTAIN — body preview dekho";
+  }
+
+  renderTest({vc,vt,status,statusText,ms,checks,respText,respHeaders,url:cfg.url,viaProxy});
+  btn.disabled=false;btn.textContent="Test Fetch (Live)";
 }
+
+function renderTest({vc,vt,status,statusText,ms,checks,respText,respHeaders,url,viaProxy}){
+  const items=checks.map(c=>`<li class="${c.level}">${escapeHtml(c.text)}</li>`).join("");
+  const body=respText?escapeHtml(respText.slice(0,2000))+(respText.length>2000?"\n… (truncated)":""):"(empty response)";
+  $("testResult").innerHTML=`<div class="test-box">
+<div class="verdict ${vc}">${vt}</div>
+<div class="test-url">${escapeHtml(url)}${viaProxy?'<span class="via">via /api/proxy</span>':""}</div>
+<div class="kv">
+<div class="k">Status</div><div class="v">${status||"—"} ${escapeHtml(statusText)}</div>
+<div class="k">Duration</div><div class="v">${ms}ms</div>
+<div class="k">Server</div><div class="v">${escapeHtml(respHeaders["server"]||"—")}</div>
+<div class="k">Content-Type</div><div class="v">${escapeHtml(respHeaders["content-type"]||"—")}</div>
+</div>
+<ul class="checks">${items}</ul>
+<div class="resp-preview">${body}</div>
+</div>`;
+}
+
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+
+$("go").addEventListener("click",convert);
+$("test").addEventListener("click",runSecurityTest);
+$("copy").addEventListener("click",()=>{const t=$("out").textContent;if(t)navigator.clipboard.writeText(t)});
 </script>
 </body>
 </html>
