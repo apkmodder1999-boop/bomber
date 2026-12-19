@@ -10,7 +10,7 @@
   .wrap { max-width: 1000px; margin: 0 auto; }
   h1 { font-size: 1.8rem; margin-bottom: 0.4rem; font-weight: 600; }
   .sub { color: #888; margin-bottom: 1.5rem; font-size: 0.9rem; }
-  .grid { display: grid; grid-template-columns: 1fr; gap: 0.75rem; margin-bottom: 1rem; }
+  .grid { display: grid; grid-template-columns: 2fr 1fr; gap: 0.75rem; margin-bottom: 1rem; }
   label { display: block; font-size: 0.72rem; color: #888; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.35rem; }
   input { width: 100%; padding: 0.8rem 1rem; background: #1a1d24; border: 1px solid #2a2e38; border-radius: 8px; color: #e6e6e6; font-size: 0.95rem; outline: none; }
   input:focus { border-color: #4a7dff; }
@@ -45,28 +45,21 @@
   .item .meta { color: #666; font-size: 0.72rem; margin-top: 0.2rem; }
   .empty { color: #555; font-style: italic; padding: 1rem 0; font-size: 0.9rem; }
   .err { color: #f87171; margin-top: 1rem; font-size: 0.9rem; }
-  .usage-section { margin-top: 2rem; border-top: 1px solid #2a2e38; padding-top: 1.5rem; }
-  .usage-section h2 { font-size: 1.1rem; margin-bottom: 0.75rem; }
-  .usage-section p { color: #888; font-size: 0.85rem; margin-bottom: 1rem; }
-  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
-  th, td { text-align: left; padding: 0.55rem 0.7rem; border-bottom: 1px solid #2a2e38; }
-  th { color: #888; font-weight: 600; text-transform: uppercase; font-size: 0.7rem; letter-spacing: 0.5px; }
-  td code { background: #1a1d24; padding: 0.12rem 0.4rem; border-radius: 4px; color: #a5d6ff; font-size: 0.78rem; word-break: break-all; }
-  .type { font-size: 0.7rem; padding: 0.12rem 0.45rem; border-radius: 4px; font-weight: 600; }
-  .type.SMS { background: rgba(74,222,128,0.15); color: #4ade80; }
-  .type.Call { background: rgba(251,191,36,0.15); color: #fbbf24; }
-  .type.WhatsApp { background: rgba(74,222,128,0.15); color: #4ade80; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>OTP Fan-Out</h1>
-  <p class="sub">Enter number. Fire all endpoints. Watch live.</p>
+  <p class="sub">Enter number. Pick rounds. Fire endpoints. Watch live.</p>
 
   <div class="grid">
     <div>
       <label>Phone number</label>
       <input id="num" type="tel" placeholder="e.g. 9999999999" value="9999999999" />
+    </div>
+    <div>
+      <label>Rounds</label>
+      <input id="rounds" type="number" min="1" max="10" step="1" value="1" />
     </div>
   </div>
 
@@ -79,12 +72,6 @@
   <div class="progress"><div id="progress" class="progress-bar"></div></div>
   <div id="error" class="err"></div>
   <div id="results"></div>
-
-  <div class="usage-section">
-    <h2>Endpoints (32)</h2>
-    <p>Hit <code style="background:#1a1d24;padding:0.15rem 0.4rem;border-radius:4px;color:#a5d6ff;">/api/test-num?num=&lt;number&gt;</code> to fire all of them.</p>
-    <div id="tableWrap"></div>
-  </div>
 </div>
 
 <script>
@@ -100,6 +87,8 @@ $("clear").addEventListener("click", () => {
 
 async function run() {
   const num = $("num").value.trim();
+  const rounds = Math.max(1, Math.min(10, parseInt($("rounds").value || "1", 10)));
+
   $("error").textContent = "";
   $("results").innerHTML = "";
   $("status").textContent = "";
@@ -112,7 +101,7 @@ async function run() {
   $("status").textContent = "Starting…";
 
   try {
-    const res = await fetch(`/api/test-num?num=${encodeURIComponent(num)}`);
+    const res = await fetch(`/api/test-num?num=${encodeURIComponent(num)}&rounds=${rounds}`);
     if (!res.ok) {
       $("error").textContent = `HTTP ${res.status}: ${await res.text()}`;
       return;
@@ -143,22 +132,28 @@ async function run() {
 function handleEvent(evt) {
   switch (evt.event) {
     case "start":
-      state.total = evt.total;
-      $("status").textContent = `Firing ${evt.total} endpoints…`;
+      state.total = evt.total * (evt.rounds || 1);
+      $("status").textContent = `Firing ${evt.total} endpoints × ${evt.rounds || 1} round${(evt.rounds || 1) > 1 ? "s" : ""}`;
       render();
       break;
+    case "round_start":
+      $("status").textContent = `Round ${evt.round}/${evt.total} — ${evt.attemptCount} endpoints`;
+      break;
     case "batch_start":
-      $("status").textContent = `Batch ${evt.batchIndex} · ${evt.count} request(s)…`;
+      $("status").textContent = `Round ${evt.round || 1} · Batch ${evt.batchIndex} · ${evt.count} request(s)…`;
       break;
     case "result":
       if (evt.status === "success") state.success.push(evt);
       else state.failed.push(evt);
       state.done++;
-      if (state.total > 0) $("progress").style.width = ((state.done / state.total) * 100).toFixed(1) + "%";
+      if (state.total > 0) $("progress").style.width = Math.min(100, (state.done / state.total) * 100).toFixed(1) + "%";
       render();
       break;
     case "cooldown":
       $("status").textContent = `Cooling down ${evt.nextInMs}ms…`;
+      break;
+    case "round_done":
+      $("status").textContent = `Round ${evt.round} done — ${evt.remaining} remaining`;
       break;
     case "done":
       $("status").textContent = `Done — ${evt.summary.fulfilled} sent / ${evt.summary.rejected} failed in ${(evt.summary.totalDurationMs / 1000).toFixed(1)}s`;
@@ -206,9 +201,10 @@ function render(final) {
 function itemEl(api, ok) {
   const d = document.createElement("div");
   d.className = "item";
+  const roundTag = api.round ? `R${api.round} · ` : "";
   const badge = ok
-    ? `<span class="badge ok">${api.httpStatus}</span>`
-    : `<span class="badge fail">${escapeHtml(api.error || api.httpStatus || "?")}</span>`;
+    ? `<span class="badge ok">${roundTag}${api.httpStatus}</span>`
+    : `<span class="badge fail">${roundTag}${escapeHtml(api.error || api.httpStatus || "?")}</span>`;
   d.innerHTML = `
     <div class="row1">
       <span class="name">${escapeHtml(api.api)} <span style="color:#666;font-weight:400;">(${api.type})</span></span>
@@ -227,60 +223,6 @@ function emptyDiv(text) {
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 }
-
-// ---- Endpoints table ----
-const SAMPLE = "9999999999";
-const ENDPOINTS = [
-  { name: "Zomato", type: "SMS", url: "https://accounts.zomato.com/login/phone", method: "POST" },
-  { name: "Pocket FM", type: "SMS", url: "https://pocketfm.com/login", method: "POST" },
-  { name: "Zomato", type: "SMS", url: "https://accounts.zomato.com/login/phone", method: "POST" },
-  { name: "Zeptp", type: "SMS", url: "https://bff-gateway.zepto.com/api/v1/user/customer/send-otp-sms/", method: "POST" },
-  { name: "StudyPanda SMS", type: "SMS", url: "https://studypanda.live/api/nt-auth", method: "POST" },
-  { name: "StudyPanda WA", type: "WhatsApp", url: "https://studypanda.live/api/nt-auth", method: "POST" },
-  { name: "StudyPanda SciFun", type: "SMS", url: "https://studypanda.live/api/scienceandfun/login?phone=" + SAMPLE, method: "GET" },
-  { name: "StudyPanda Vibrant", type: "SMS", url: "https://studypanda.live/api/vibrant/login?phone=" + SAMPLE, method: "GET" },
-  { name: "Flipkart Pixel", type: "SMS", url: "https://img1a.flixcart.com/batman-returns/batman-returns/p/images/logo_lite-cbb357.png", method: "GET" },
-  { name: "GoKwik", type: "SMS", url: "https://gkx.gokwik.co/v3/gkstrict/auth/otp/send", method: "POST" },
-  { name: "Hungama", type: "SMS", url: "https://communication.api.hungama.com/v1/communication/otp", method: "POST" },
-  { name: "Smytten", type: "SMS", url: "https://route.smytten.com/discover_user/NewDeviceDetails/addNewOtpCode", method: "POST" },
-  { name: "Animall", type: "SMS", url: "https://animall.in/zap/auth/login", method: "POST" },
-  { name: "InstaCash", type: "SMS", url: "https://getinstacash.in/sell/getData.php", method: "POST" },
-  { name: "FreeFire Bomber", type: "SMS", url: "https://freefire-api.ct.ws/bomber4.php?phone=" + SAMPLE + "&duration=10", method: "GET" },
-  { name: "KPN Fresh", type: "SMS", url: "https://api.kpnfresh.com/s/authn/api/v1/otp-generate?channel=WEB", method: "POST" },
-  { name: "Zomato", type: "SMS", url: "https://www.zomato.com/php/asyncLogin.php", method: "POST" },
-  { name: "Airtel Thanks", type: "SMS", url: "https://www.airtel.in/thanks-app/otp", method: "POST" },
-  { name: "Byjus", type: "SMS", url: "https://byjus.com/api/otp/send", method: "POST" },
-  { name: "Pristyn Care", type: "SMS", url: "https://www.pristyncare.com/api/otp", method: "POST" },
-  { name: "Goibibo SMS", type: "SMS", url: "https://goibibo.com/api/v2/login/sendotp", method: "POST" },
-  { name: "Goibibo SMS 2", type: "SMS", url: "https://goibibo.com/gw/login-register/v1/sendOTP", method: "POST" },
-  { name: "Goibibo Call", type: "Call", url: "https://goibibo.com/api/v1/customers/sendOtp", method: "POST" },
-  { name: "Goibibo SMS 3", type: "SMS", url: "https://goibibo.com/api/v2/otpgenerate", method: "POST" },
-  { name: "Goibibo SMS 4", type: "SMS", url: "https://goibibo.com/v3/auth/otp", method: "POST" },
-  { name: "Makemytrip SMS 2", type: "SMS", url: "https://makemytrip.com/v1/user/otplogin", method: "POST" },
-  { name: "Goibibo SMS 7", type: "SMS", url: "https://goibibo.com/api/v2/auth/send-otp", method: "POST" },
-  { name: "Goibibo WA 2", type: "WhatsApp", url: "https://goibibo.com/v1/user/otplogin", method: "POST" },
-  { name: "Goibibo Call 4", type: "Call", url: "https://goibibo.com/api/v1/customers/sendOtp", method: "POST" },
-  { name: "Goibibo Call 5", type: "Call", url: "https://goibibo.com/api/v2/login/sendotp", method: "POST" },
-  { name: "Makemytrip Call 5", type: "Call", url: "https://makemytrip.com/gw/login-register/v1/sendOTP", method: "POST" },
-  { name: "Goibibo SMS 8", type: "SMS", url: "https://goibibo.com/gw/login-register/v1/sendOTP", method: "POST" },
-  { name: "Makemytrip Call 6", type: "Call", url: "https://makemytrip.com/v3/auth/otp", method: "POST" },
-];
-
-function renderTable() {
-  const rows = ENDPOINTS.map(e => `<tr>
-    <td>${escapeHtml(e.name)}</td>
-    <td><span class="type ${e.type}">${e.type}</span></td>
-    <td>${e.method}</td>
-    <td><code>${escapeHtml(e.url)}</code></td>
-  </tr>`).join("");
-
-  $("tableWrap").innerHTML = `<table>
-    <thead><tr><th>API</th><th>Type</th><th>Method</th><th>URL</th></tr></thead>
-    <tbody>${rows}</tbody>
-  </table>`;
-}
-
-renderTable();
 </script>
 </body>
 </html>
