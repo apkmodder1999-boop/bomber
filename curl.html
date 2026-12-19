@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>fetch / curl → a(...) + Tester</title>
+<title>curl / fetch → a(...) + Live Tester</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: system-ui, sans-serif; background: #0f1115; color: #e6e6e6; padding: 2rem 1rem; }
@@ -36,20 +36,21 @@
   .checks li.pass { color: #4ade80; }
   .checks li.fail { color: #f87171; }
   .checks li.warn { color: #fbbf24; }
-  .resp-preview { margin-top: 0.75rem; max-height: 180px; overflow: auto; background: #0f1115; border: 1px solid #2a2e38; border-radius: 6px; padding: 0.7rem; font-family: ui-monospace, monospace; font-size: 0.78rem; color: #a5d6ff; white-space: pre-wrap; word-break: break-all; }
+  .resp-preview { margin-top: 0.75rem; max-height: 220px; overflow: auto; background: #0f1115; border: 1px solid #2a2e38; border-radius: 6px; padding: 0.7rem; font-family: ui-monospace, monospace; font-size: 0.78rem; color: #a5d6ff; white-space: pre-wrap; word-break: break-all; }
+  .test-url { font-family: ui-monospace, monospace; font-size: 0.78rem; color: #888; margin-bottom: 0.5rem; word-break: break-all; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>curl / fetch → <code>a(...)</code> + Security Tester</h1>
-  <p class="sub">Paste <b>Copy as cURL</b> or <b>Copy as fetch</b>. Test whether endpoint is open, moderate, or tightly protected.</p>
+  <h1>curl / fetch → <code>a(...)</code> + Live Tester</h1>
+  <p class="sub">Paste <b>Copy as cURL</b> or <b>Copy as fetch</b>. Test with the real number, then copy the <code>a(...)</code> with <code>${n}</code>.</p>
 
   <h2>Paste cURL or fetch(...)</h2>
   <textarea id="in" placeholder='Paste cURL or fetch("https://...", {...}) here'></textarea>
 
   <div class="row-actions">
-    <button id="go">Convert → a(...)</button>
     <button id="test" class="testbtn">Test Fetch (Live)</button>
+    <button id="go">Convert → a(...)</button>
     <button id="copy" class="secondary">Copy a(...) output</button>
   </div>
 
@@ -99,69 +100,71 @@ function getParsedConfig() {
   } else {
     throw new Error("Input must start with curl or contain fetch(...)");
   }
-
-  const phoneRegex = /\b(?:\+?91)?[6-9]\d{9}\b/g;
-  const finalHeaders = {};
-  for (const [k, v] of Object.entries(cfg.headers || {})) {
-    const lk = k.toLowerCase();
-    if (!KEEP.has(lk)) continue;
-    finalHeaders[lk] = lk === "cookie" ? cleanCookie(v) : v;
-  }
-
-  let bodyOut = cfg.body;
-  if (cfg.body !== undefined && cfg.body !== null) {
-    const bodyWithN = String(cfg.body).replace(phoneRegex, "${n}");
-    try {
-      const parsed = JSON.parse(bodyWithN);
-      bodyOut = "J(" + JSON.stringify(parsed) + ")";
-    } catch {
-      bodyOut = "`" + bodyWithN.replace(/`/g, "\\`") + "`";
-    }
-  }
-
-  const cleanUrl = cfg.url.replace(phoneRegex, "${n}");
-
-  let name = "API";
-  try {
-    const host = new URL(cleanUrl.replace(/\$\{n\}/g, "9999999999")).hostname.replace(/^www\./, "");
-    name = host.split(".")[0];
-    name = name.charAt(0).toUpperCase() + name.slice(1);
-  } catch {}
-
-  let type = "SMS";
-  if (cfg.body && /voice|call/i.test(cfg.body)) type = "Call";
-  if (cfg.body && /whatsapp/i.test(cfg.body)) type = "WhatsApp";
-
-  return { cfg, finalHeaders, bodyOut, cleanUrl, name, type, raw };
+  return cfg;
 }
 
+// Used ONLY by Convert button — replaces number with ${n} and cleans headers/body
 function convert() {
   $("err").textContent = "";
   $("out").textContent = "";
   try {
-    const { finalHeaders, bodyOut, cleanUrl, name, type, cfg } = getParsedConfig();
+    const cfg = getParsedConfig();
+    const phoneRegex = /\b(?:\+?91)?[6-9]\d{9}\b/g;
+
+    const finalHeaders = {};
+    for (const [k, v] of Object.entries(cfg.headers || {})) {
+      const lk = k.toLowerCase();
+      if (!KEEP.has(lk)) continue;
+      finalHeaders[lk] = lk === "cookie" ? cleanCookie(v) : v;
+    }
+
+    let bodyOut = cfg.body;
+    if (cfg.body !== undefined && cfg.body !== null) {
+      const bodyWithN = String(cfg.body).replace(phoneRegex, "${n}");
+      try {
+        const parsed = JSON.parse(bodyWithN);
+        bodyOut = "J(" + JSON.stringify(parsed) + ")";
+      } catch {
+        bodyOut = "`" + bodyWithN.replace(/`/g, "\\`") + "`";
+      }
+    }
+
+    const cleanUrl = cfg.url.replace(phoneRegex, "${n}");
+
+    let name = "API";
+    try {
+      const host = new URL(cleanUrl.replace(/\$\{n\}/g, "9999999999")).hostname.replace(/^www\./, "");
+      name = host.split(".")[0];
+      name = name.charAt(0).toUpperCase() + name.slice(1);
+    } catch {}
+
+    let type = "SMS";
+    if (cfg.body && /voice|call/i.test(cfg.body)) type = "Call";
+    if (cfg.body && /whatsapp/i.test(cfg.body)) type = "WhatsApp";
+
     const hStr = Object.keys(finalHeaders).length ? JSON.stringify(finalHeaders) : "{}";
     const parts = [`"${name}"`, `"${type}"`, `"${cleanUrl}"`, `"${cfg.method}"`, hStr];
     if (bodyOut !== undefined) parts.push(bodyOut);
+
     $("out").textContent = `a(${parts.join(",")})`;
   } catch (e) {
     $("err").textContent = "Parse error: " + e.message;
   }
 }
 
+// Live test — uses ORIGINAL url + body as pasted (real phone number intact)
 async function runSecurityTest() {
   $("err").textContent = "";
   $("testResult").innerHTML = "";
 
-  let parsed;
+  let cfg;
   try {
-    parsed = getParsedConfig();
+    cfg = getParsedConfig();
   } catch (e) {
     $("err").textContent = e.message;
     return;
   }
 
-  const { cfg } = parsed;
   const btn = $("test");
   btn.disabled = true;
   btn.textContent = "Testing…";
@@ -170,6 +173,7 @@ async function runSecurityTest() {
   const t0 = performance.now();
   let status = 0, statusText = "", respText = "", respHeaders = {}, corsBlocked = false, networkError = null;
 
+  // Build live headers — skip forbidden ones browser cannot set
   const liveHeaders = {};
   for (const [k, v] of Object.entries(cfg.headers || {})) {
     const lk = k.toLowerCase();
@@ -182,7 +186,7 @@ async function runSecurityTest() {
     headers: liveHeaders,
     body: cfg.method !== "GET" && cfg.method !== "HEAD" && cfg.body !== undefined ? cfg.body : undefined,
     mode: "cors",
-    credentials: "omit",
+    credentials: "include",
     redirect: "follow",
   };
 
@@ -201,7 +205,7 @@ async function runSecurityTest() {
   const h = respHeaders;
 
   if (corsBlocked) {
-    checks.push({ level: "warn", text: `Cross-origin fetch blocked (${networkError}). Likely no Access-Control-Allow-Origin: *. Server-side (test-num.js) will still work.` });
+    checks.push({ level: "warn", text: `CORS / network block (${networkError}). Browser cannot read response, but server-side (test-num.js) will still send it.` });
   } else {
     checks.push({ level: "pass", text: "CORS allowed from browser context." });
   }
@@ -222,7 +226,7 @@ async function runSecurityTest() {
 
   const serverHeader = (h["server"] || "").toLowerCase();
   if (serverHeader.includes("cloudflare") || h["cf-ray"]) {
-    checks.push({ level: "warn", text: `Cloudflare detected (cf-ray: ${h["cf-ray"] || "present"}). May challenge/block automated bursts.` });
+    checks.push({ level: "warn", text: `Cloudflare detected (cf-ray: ${h["cf-ray"] || "present"}).` });
   }
   if (/cloudflare|attention required|captcha|challenge/i.test(respText.slice(0, 2000))) {
     checks.push({ level: "fail", text: "Response body looks like a Cloudflare/WAF challenge page." });
@@ -244,16 +248,6 @@ async function runSecurityTest() {
   if (/invalid|error|failed|unauthorized|forbidden/i.test(respText) && status < 300) {
     checks.push({ level: "warn", text: "HTTP 2xx but body says invalid/error — request may be rejected softly." });
   }
-  if (!cfg.headers?.["authorization"] && !(cfg.headers?.["cookie"] || "").match(/token|session|auth/i)) {
-    checks.push({ level: "pass", text: "No auth/token header required in pasted request — open-style endpoint." });
-  } else {
-    checks.push({ level: "warn", text: "Request carries auth/cookie token — may expire or be bound to device." });
-  }
-  if (parsed.cleanUrl.includes("${n}") || (parsed.bodyOut || "").includes("${n}")) {
-    checks.push({ level: "pass", text: "Phone number replaced with ${n} — number is dynamic." });
-  } else {
-    checks.push({ level: "warn", text: "No 10-digit phone number detected in URL/body — double-check." });
-  }
 
   const failCount = checks.filter(c => c.level === "fail").length;
   const warnCount = checks.filter(c => c.level === "warn").length;
@@ -261,30 +255,34 @@ async function runSecurityTest() {
   let verdictClass = "open", verdictText = "";
   if (failCount > 0 || status === 401 || status === 403 || status === 404) {
     verdictClass = "tight";
-    verdictText = "🔒 TIGHT SECURITY / BLOCKED — needs valid token/session or headers, or WAF blocks server-side.";
+    verdictText = "🔒 TIGHT SECURITY / BLOCKED — needs valid token/session or headers, or WAF blocks.";
   } else if (corsBlocked || warnCount >= 2 || status === 429) {
     verdictClass = "moderate";
-    verdictText = "⚠️ MODERATE — works server-side, but may need specific headers/cookies. Rate limits possible.";
+    verdictText = "⚠️ MODERATE — works server-side, may need specific headers/cookies. Rate limits possible.";
   } else if (status >= 200 && status < 300) {
     verdictClass = "open";
-    verdictText = "✅ OPEN — accepted. Safe to add to test-num.js with minimal headers.";
+    verdictText = "✅ OPEN — accepted. Safe to add to test-num.js.";
+  } else if (corsBlocked) {
+    verdictClass = "moderate";
+    verdictText = "⚠️ CORS BLOCKED IN BROWSER — server-side still works. Check in Cloudflare after deploy.";
   } else {
     verdictClass = "moderate";
     verdictText = "⚠️ UNCERTAIN — check status and body preview below.";
   }
 
-  renderTestResult({ verdictClass, verdictText, status, statusText, ms, checks, respText, respHeaders });
+  renderTestResult({ verdictClass, verdictText, status, statusText, ms, checks, respText, respHeaders, url: cfg.url });
   btn.disabled = false;
   btn.textContent = "Test Fetch (Live)";
 }
 
-function renderTestResult({ verdictClass, verdictText, status, statusText, ms, checks, respText, respHeaders }) {
+function renderTestResult({ verdictClass, verdictText, status, statusText, ms, checks, respText, respHeaders, url }) {
   const items = checks.map(c => `<li class="${c.level}">${escapeHtml(c.text)}</li>`).join("");
-  const bodyPreview = respText ? escapeHtml(respText.slice(0, 1500)) + (respText.length > 1500 ? "\n… (truncated)" : "") : "(empty response)";
+  const bodyPreview = respText ? escapeHtml(respText.slice(0, 2000)) + (respText.length > 2000 ? "\n… (truncated)" : "") : "(empty response — browser could not read body, likely CORS)";
 
   $("testResult").innerHTML = `
     <div class="test-box">
       <div class="verdict ${verdictClass}">${verdictText}</div>
+      <div class="test-url">${escapeHtml(url)}</div>
       <div class="kv">
         <div class="k">Status</div><div class="v">${status || "—"} ${escapeHtml(statusText)}</div>
         <div class="k">Duration</div><div class="v">${ms}ms</div>
