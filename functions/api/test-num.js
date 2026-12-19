@@ -50,6 +50,31 @@ function splitUrl(fullUrl) {
   }
 }
 
+function analyzeResponse(status, txt, ct) {
+  const body = (txt || "").trim();
+  const low = body.toLowerCase();
+
+  if (status < 200 || status >= 300) {
+    return { ok: false, reason: `HTTP ${status}` };
+  }
+  if (!body) {
+    return { ok: false, reason: "Empty body (2xx)" };
+  }
+  if ((ct || "").includes("text/html") && !/otp|success/i.test(low)) {
+    return { ok: false, reason: "HTML page (not API)" };
+  }
+  if (/"success"\s*:\s*false/i.test(body) || /"status"\s*:\s*false/i.test(body) || /"ok"\s*:\s*false/i.test(body)) {
+    return { ok: false, reason: "Soft fail (success:false)" };
+  }
+  if (/"(error|err|message)"\s*:\s*"/i.test(body) && /invalid|not valid|failed|error|denied|expired|missing|required/i.test(low)) {
+    return { ok: false, reason: "Soft fail (error message)" };
+  }
+  if (/^(invalid|error|failed|unauthorized|forbidden)/i.test(body)) {
+    return { ok: false, reason: "Soft fail (" + body.slice(0, 40) + ")" };
+  }
+  return { ok: true };
+}
+
 async function call(cfg) {
   const t0 = Date.now();
   const opts = { method: cfg.method || "GET", headers: cfg.headers || {}, signal: AbortSignal.timeout(T) };
@@ -57,13 +82,22 @@ async function call(cfg) {
   const r = await fetch(cfg.url, opts);
   const ms = Date.now() - t0;
   const txt = await r.text();
-  if (!r.ok) {
-    const e = new Error(`HTTP ${r.status}`);
+  const ct = r.headers.get("content-type") || "";
+  const verdict = analyzeResponse(r.status, txt, ct);
+
+  if (!verdict.ok) {
+    const e = new Error(verdict.reason);
     e.httpStatus = r.status;
     e.durationMs = ms;
+    e.responseBody = txt.slice(0, 2000);
     throw e;
   }
-  return { httpStatus: r.status, durationMs: ms };
+
+  return {
+    httpStatus: r.status,
+    durationMs: ms,
+    responseBody: txt.slice(0, 2000),
+  };
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -77,7 +111,15 @@ export const onRequest = async ({ request }) => {
   const num = raw.replace(/[\s()-]/g, "");
   if (!/^\+?\d{7,15}$/.test(num)) return new Response("Invalid phone number", { status: 400, headers: CORS });
 
-  const apis = targets(num);
+  let delay = parseInt(url.searchParams.get("delay") || String(BATCH_DELAY_MS), 10);
+  if (!Number.isFinite(delay) || delay < 0) delay = BATCH_DELAY_MS;
+  if (delay > 5000) delay = 5000;
+
+  let rounds = parseInt(url.searchParams.get("rounds") || "1", 10);
+  if (!Number.isFinite(rounds) || rounds < 1) rounds = 1;
+  if (rounds > 10) rounds = 10;
+
+  const allApis = targets(num);
   const encoder = new TextEncoder();
   const t0 = Date.now();
 
@@ -85,58 +127,97 @@ export const onRequest = async ({ request }) => {
     async start(controller) {
       const send = (obj) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
 
-      send({ event: "start", total: apis.length });
+      send({ event: "start", total: allApis.length, delay, rounds });
 
-      const succeeded = [];
-      const failed = [];
+      const succeeded = new Map();
+      const failedFinal = [];
+      let pending = allApis.slice();
 
-      for (let i = 0; i < apis.length; i += BATCH_SIZE) {
-        const batch = apis.slice(i, i + BATCH_SIZE);
-        send({ event: "batch_start", batchIndex: Math.floor(i / BATCH_SIZE) + 1, count: batch.length });
+      for (let round = 1; round <= rounds && pending.length > 0; round++) {
+        send({ event: "round_start", round, total: rounds, attemptCount: pending.length });
+        const stillFailing = [];
 
-        const settled = await Promise.allSettled(batch.map(call));
+        for (let i = 0; i < pending.length; i += BATCH_SIZE) {
+          const batch = pending.slice(i, i + BATCH_SIZE);
 
-        settled.forEach((o, j) => {
-          const cfg = batch[j];
-          const { base, endpoint } = splitUrl(cfg.url);
-          if (o.status === "fulfilled") {
-            const entry = {
-              api: cfg.name, type: cfg.type, method: cfg.method,
-              base, endpoint, url: cfg.url,
-              httpStatus: o.value.httpStatus, durationMs: o.value.durationMs,
-            };
-            succeeded.push(entry);
-            send({ event: "result", status: "success", ...entry });
-          } else {
-            const r = o.reason;
-            const isT = r?.name === "TimeoutError" || r?.name === "AbortError";
-            const entry = {
-              api: cfg.name, type: cfg.type, method: cfg.method,
-              base, endpoint, url: cfg.url,
-              httpStatus: r?.httpStatus ?? null,
-              error: isT ? `Timeout ${T}ms` : (r?.message || "Unknown"),
-            };
-            failed.push(entry);
-            send({ event: "result", status: "failed", ...entry });
+          batch.forEach((cfg, j) => {
+            send({
+              event: "request_start",
+              round,
+              index: i + j + 1,
+              total: pending.length,
+              api: cfg.name,
+            });
+          });
+
+          const settled = await Promise.allSettled(batch.map(call));
+
+          settled.forEach((o, j) => {
+            const cfg = batch[j];
+            const { base, endpoint } = splitUrl(cfg.url);
+
+            if (o.status === "fulfilled") {
+              const entry = {
+                api: cfg.name, type: cfg.type, method: cfg.method,
+                base, endpoint, url: cfg.url,
+                httpStatus: o.value.httpStatus,
+                durationMs: o.value.durationMs,
+                response: o.value.responseBody,
+                round,
+              };
+              if (!succeeded.has(cfg.name + "|" + cfg.url)) {
+                succeeded.set(cfg.name + "|" + cfg.url, entry);
+              }
+              send({ event: "result", status: "success", ...entry });
+            } else {
+              const r = o.reason;
+              const isT = r?.name === "TimeoutError" || r?.name === "AbortError";
+              stillFailing.push(cfg);
+              send({
+                event: "result", status: "failed",
+                api: cfg.name, type: cfg.type, method: cfg.method,
+                base, endpoint, url: cfg.url,
+                httpStatus: r?.httpStatus ?? null,
+                error: isT ? `Timeout ${T}ms` : (r?.message || "Unknown"),
+                response: r?.responseBody || "",
+                round,
+              });
+            }
+          });
+
+          const isLastBatch = i + BATCH_SIZE >= pending.length;
+          const isLastRound = round === rounds;
+          if (delay > 0 && !(isLastBatch && isLastRound)) {
+            send({ event: "gap", ms: delay, round });
+            await sleep(delay);
           }
-        });
-
-        const isLast = i + BATCH_SIZE >= apis.length;
-        if (!isLast) {
-          send({ event: "cooldown", nextInMs: BATCH_DELAY_MS });
-          await sleep(BATCH_DELAY_MS);
         }
+
+        pending = stillFailing;
+        send({ event: "round_done", round, remaining: pending.length });
+      }
+
+      for (const cfg of pending) {
+        const { base, endpoint } = splitUrl(cfg.url);
+        failedFinal.push({
+          api: cfg.name, type: cfg.type, method: cfg.method,
+          base, endpoint, url: cfg.url,
+        });
       }
 
       send({
         event: "done",
         summary: {
-          total: apis.length,
-          fulfilled: succeeded.length,
-          rejected: failed.length,
+          total: allApis.length,
+          fulfilled: succeeded.size,
+          rejected: failedFinal.length,
+          rounds, delay,
           totalDurationMs: Date.now() - t0,
         },
+        succeededApis: Array.from(succeeded.values()),
+        failedApis: failedFinal,
       });
+
       controller.close();
     },
   });
