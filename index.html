@@ -45,6 +45,17 @@
   .item .meta { color: #666; font-size: 0.72rem; margin-top: 0.2rem; }
   .empty { color: #555; font-style: italic; padding: 1rem 0; font-size: 0.9rem; }
   .err { color: #f87171; margin-top: 1rem; font-size: 0.9rem; }
+  .usage-section { margin-top: 2rem; border-top: 1px solid #2a2e38; padding-top: 1.5rem; }
+  .usage-section h2 { font-size: 1.1rem; margin-bottom: 0.75rem; }
+  .usage-section p { color: #888; font-size: 0.85rem; margin-bottom: 1rem; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  th, td { text-align: left; padding: 0.55rem 0.7rem; border-bottom: 1px solid #2a2e38; }
+  th { color: #888; font-weight: 600; text-transform: uppercase; font-size: 0.7rem; letter-spacing: 0.5px; }
+  td code { background: #1a1d24; padding: 0.12rem 0.4rem; border-radius: 4px; color: #a5d6ff; font-size: 0.78rem; word-break: break-all; }
+  .type { font-size: 0.7rem; padding: 0.12rem 0.45rem; border-radius: 4px; font-weight: 600; }
+  .type.SMS { background: rgba(74,222,128,0.15); color: #4ade80; }
+  .type.Call { background: rgba(251,191,36,0.15); color: #fbbf24; }
+  .type.WhatsApp { background: rgba(74,222,128,0.15); color: #4ade80; }
 </style>
 </head>
 <body>
@@ -68,6 +79,12 @@
   <div class="progress"><div id="progress" class="progress-bar"></div></div>
   <div id="error" class="err"></div>
   <div id="results"></div>
+
+  <div class="usage-section">
+    <h2>Endpoints (32)</h2>
+    <p>Hit <code style="background:#1a1d24;padding:0.15rem 0.4rem;border-radius:4px;color:#a5d6ff;">/api/test-num?num=&lt;number&gt;</code> to fire all of them.</p>
+    <div id="tableWrap"></div>
+  </div>
 </div>
 
 <script>
@@ -210,6 +227,60 @@ function emptyDiv(text) {
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 }
+
+// ---- Endpoints table ----
+const SAMPLE = "9999999999";
+const ENDPOINTS = [
+  { name: "Zomato", type: "SMS", url: "https://accounts.zomato.com/login/phone", method: "POST" },
+  { name: "Pocket FM", type: "SMS", url: "https://pocketfm.com/login", method: "POST" },
+  { name: "Zomato", type: "SMS", url: "https://accounts.zomato.com/login/phone", method: "POST" },
+  { name: "Zeptp", type: "SMS", url: "https://bff-gateway.zepto.com/api/v1/user/customer/send-otp-sms/", method: "POST" },
+  { name: "StudyPanda SMS", type: "SMS", url: "https://studypanda.live/api/nt-auth", method: "POST" },
+  { name: "StudyPanda WA", type: "WhatsApp", url: "https://studypanda.live/api/nt-auth", method: "POST" },
+  { name: "StudyPanda SciFun", type: "SMS", url: "https://studypanda.live/api/scienceandfun/login?phone=" + SAMPLE, method: "GET" },
+  { name: "StudyPanda Vibrant", type: "SMS", url: "https://studypanda.live/api/vibrant/login?phone=" + SAMPLE, method: "GET" },
+  { name: "Flipkart Pixel", type: "SMS", url: "https://img1a.flixcart.com/batman-returns/batman-returns/p/images/logo_lite-cbb357.png", method: "GET" },
+  { name: "GoKwik", type: "SMS", url: "https://gkx.gokwik.co/v3/gkstrict/auth/otp/send", method: "POST" },
+  { name: "Hungama", type: "SMS", url: "https://communication.api.hungama.com/v1/communication/otp", method: "POST" },
+  { name: "Smytten", type: "SMS", url: "https://route.smytten.com/discover_user/NewDeviceDetails/addNewOtpCode", method: "POST" },
+  { name: "Animall", type: "SMS", url: "https://animall.in/zap/auth/login", method: "POST" },
+  { name: "InstaCash", type: "SMS", url: "https://getinstacash.in/sell/getData.php", method: "POST" },
+  { name: "FreeFire Bomber", type: "SMS", url: "https://freefire-api.ct.ws/bomber4.php?phone=" + SAMPLE + "&duration=10", method: "GET" },
+  { name: "KPN Fresh", type: "SMS", url: "https://api.kpnfresh.com/s/authn/api/v1/otp-generate?channel=WEB", method: "POST" },
+  { name: "Zomato", type: "SMS", url: "https://www.zomato.com/php/asyncLogin.php", method: "POST" },
+  { name: "Airtel Thanks", type: "SMS", url: "https://www.airtel.in/thanks-app/otp", method: "POST" },
+  { name: "Byjus", type: "SMS", url: "https://byjus.com/api/otp/send", method: "POST" },
+  { name: "Pristyn Care", type: "SMS", url: "https://www.pristyncare.com/api/otp", method: "POST" },
+  { name: "Goibibo SMS", type: "SMS", url: "https://goibibo.com/api/v2/login/sendotp", method: "POST" },
+  { name: "Goibibo SMS 2", type: "SMS", url: "https://goibibo.com/gw/login-register/v1/sendOTP", method: "POST" },
+  { name: "Goibibo Call", type: "Call", url: "https://goibibo.com/api/v1/customers/sendOtp", method: "POST" },
+  { name: "Goibibo SMS 3", type: "SMS", url: "https://goibibo.com/api/v2/otpgenerate", method: "POST" },
+  { name: "Goibibo SMS 4", type: "SMS", url: "https://goibibo.com/v3/auth/otp", method: "POST" },
+  { name: "Makemytrip SMS 2", type: "SMS", url: "https://makemytrip.com/v1/user/otplogin", method: "POST" },
+  { name: "Goibibo SMS 7", type: "SMS", url: "https://goibibo.com/api/v2/auth/send-otp", method: "POST" },
+  { name: "Goibibo WA 2", type: "WhatsApp", url: "https://goibibo.com/v1/user/otplogin", method: "POST" },
+  { name: "Goibibo Call 4", type: "Call", url: "https://goibibo.com/api/v1/customers/sendOtp", method: "POST" },
+  { name: "Goibibo Call 5", type: "Call", url: "https://goibibo.com/api/v2/login/sendotp", method: "POST" },
+  { name: "Makemytrip Call 5", type: "Call", url: "https://makemytrip.com/gw/login-register/v1/sendOTP", method: "POST" },
+  { name: "Goibibo SMS 8", type: "SMS", url: "https://goibibo.com/gw/login-register/v1/sendOTP", method: "POST" },
+  { name: "Makemytrip Call 6", type: "Call", url: "https://makemytrip.com/v3/auth/otp", method: "POST" },
+];
+
+function renderTable() {
+  const rows = ENDPOINTS.map(e => `<tr>
+    <td>${escapeHtml(e.name)}</td>
+    <td><span class="type ${e.type}">${e.type}</span></td>
+    <td>${e.method}</td>
+    <td><code>${escapeHtml(e.url)}</code></td>
+  </tr>`).join("");
+
+  $("tableWrap").innerHTML = `<table>
+    <thead><tr><th>API</th><th>Type</th><th>Method</th><th>URL</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+}
+
+renderTable();
 </script>
 </body>
 </html>
