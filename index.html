@@ -10,7 +10,7 @@
   .wrap { max-width: 1000px; margin: 0 auto; }
   h1 { font-size: 1.8rem; margin-bottom: 0.4rem; font-weight: 600; }
   .sub { color: #888; margin-bottom: 1.5rem; font-size: 0.9rem; }
-  .grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0.75rem; margin-bottom: 1rem; }
+  .grid { display: grid; grid-template-columns: 1fr; gap: 0.75rem; margin-bottom: 1rem; }
   label { display: block; font-size: 0.72rem; color: #888; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.35rem; }
   input { width: 100%; padding: 0.8rem 1rem; background: #1a1d24; border: 1px solid #2a2e38; border-radius: 8px; color: #e6e6e6; font-size: 0.95rem; outline: none; }
   input:focus { border-color: #4a7dff; }
@@ -45,33 +45,17 @@
   .item .meta { color: #666; font-size: 0.72rem; margin-top: 0.2rem; }
   .empty { color: #555; font-style: italic; padding: 1rem 0; font-size: 0.9rem; }
   .err { color: #f87171; margin-top: 1rem; font-size: 0.9rem; }
-  .usage-section { margin-top: 2rem; border-top: 1px solid #2a2e38; padding-top: 1.5rem; }
-  .usage-section h2 { font-size: 1.1rem; margin-bottom: 0.75rem; }
-  .usage-section p { color: #888; font-size: 0.85rem; margin-bottom: 1rem; }
-  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-  th, td { text-align: left; padding: 0.6rem 0.75rem; border-bottom: 1px solid #2a2e38; }
-  th { color: #888; font-weight: 600; text-transform: uppercase; font-size: 0.72rem; letter-spacing: 0.5px; }
-  td code { background: #1a1d24; padding: 0.15rem 0.4rem; border-radius: 4px; color: #a5d6ff; font-size: 0.8rem; font-family: ui-monospace, monospace; }
-  td.behaviour { color: #ccc; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>OTP Fan-Out</h1>
-  <p class="sub">Enter number. Pick delay + rounds. Fire all endpoints. Watch live.</p>
+  <p class="sub">Enter number. Fire all endpoints. Watch live.</p>
 
   <div class="grid">
     <div>
       <label>Phone number</label>
       <input id="num" type="tel" placeholder="e.g. 9999999999" value="9999999999" />
-    </div>
-    <div>
-      <label>Delay (ms)</label>
-      <input id="delay" type="number" min="0" max="5000" step="50" value="500" />
-    </div>
-    <div>
-      <label>Rounds</label>
-      <input id="rounds" type="number" min="1" max="10" step="1" value="1" />
     </div>
   </div>
 
@@ -84,23 +68,6 @@
   <div class="progress"><div id="progress" class="progress-bar"></div></div>
   <div id="error" class="err"></div>
   <div id="results"></div>
-
-  <div class="usage-section">
-    <h2>URL behaviour examples</h2>
-    <p>Same as the form above — but if you prefer hitting the endpoint directly:</p>
-    <table>
-      <thead>
-        <tr><th>URL</th><th>Behaviour</th></tr>
-      </thead>
-      <tbody>
-        <tr><td><code>?num=9999999999</code></td><td class="behaviour">delay=1000ms, rounds=1 (default)</td></tr>
-        <tr><td><code>?num=9999999999&delay=500</code></td><td class="behaviour">500ms gap per request</td></tr>
-        <tr><td><code>?num=9999999999&delay=0</code></td><td class="behaviour">no gap — instant burst</td></tr>
-        <tr><td><code>?num=9999999999&rounds=3</code></td><td class="behaviour">3 rounds, only failed retried</td></tr>
-        <tr><td><code>?num=9999999999&delay=200&rounds=2</code></td><td class="behaviour">both custom — 200ms gap, 2 rounds</td></tr>
-      </tbody>
-    </table>
-  </div>
 </div>
 
 <script>
@@ -111,14 +78,11 @@ $("go").addEventListener("click", run);
 $("num").addEventListener("keydown", (e) => { if (e.key === "Enter") run(); });
 $("clear").addEventListener("click", () => {
   $("results").innerHTML = ""; $("status").textContent = ""; $("error").textContent = "";
-  $("progress").style.width = "0"; state.success = []; state.failed = [];
+  $("progress").style.width = "0"; state.success = []; state.failed = []; state.total = 0; state.done = 0;
 });
 
 async function run() {
   const num = $("num").value.trim();
-  const delay = Math.max(0, Math.min(5000, parseInt($("delay").value || "500", 10)));
-  const rounds = Math.max(1, Math.min(10, parseInt($("rounds").value || "1", 10)));
-
   $("error").textContent = "";
   $("results").innerHTML = "";
   $("status").textContent = "";
@@ -131,7 +95,7 @@ async function run() {
   $("status").textContent = "Starting…";
 
   try {
-    const res = await fetch(`/api/test-num?num=${encodeURIComponent(num)}&delay=${delay}&rounds=${rounds}`);
+    const res = await fetch(`/api/test-num?num=${encodeURIComponent(num)}`);
     if (!res.ok) {
       $("error").textContent = `HTTP ${res.status}: ${await res.text()}`;
       return;
@@ -163,13 +127,11 @@ function handleEvent(evt) {
   switch (evt.event) {
     case "start":
       state.total = evt.total;
-      $("status").textContent = `Firing ${evt.total} endpoints · delay ${evt.delay}ms · ${evt.rounds} round${evt.rounds > 1 ? "s" : ""}`;
+      $("status").textContent = `Firing ${evt.total} endpoints…`;
+      render();
       break;
-    case "round_start":
-      $("status").textContent = `Round ${evt.round}/${evt.total} — ${evt.attemptCount} endpoints`;
-      break;
-    case "request_start":
-      $("status").textContent = `R${evt.round} · ${evt.index}/${evt.total} · ${evt.api}`;
+    case "batch_start":
+      $("status").textContent = `Batch ${evt.batchIndex} · ${evt.count} request(s)…`;
       break;
     case "result":
       if (evt.status === "success") state.success.push(evt);
@@ -178,11 +140,8 @@ function handleEvent(evt) {
       if (state.total > 0) $("progress").style.width = ((state.done / state.total) * 100).toFixed(1) + "%";
       render();
       break;
-    case "gap":
-      $("status").textContent = `Cooling down ${evt.ms}ms…`;
-      break;
-    case "round_done":
-      if (evt.remaining > 0) $("status").textContent = `Round ${evt.round} done — ${evt.remaining} still failing, retrying…`;
+    case "cooldown":
+      $("status").textContent = `Cooling down ${evt.nextInMs}ms…`;
       break;
     case "done":
       $("status").textContent = `Done — ${evt.summary.fulfilled} sent / ${evt.summary.rejected} failed in ${(evt.summary.totalDurationMs / 1000).toFixed(1)}s`;
@@ -231,8 +190,8 @@ function itemEl(api, ok) {
   const d = document.createElement("div");
   d.className = "item";
   const badge = ok
-    ? `<span class="badge ok">R${api.round} · ${api.httpStatus}</span>`
-    : `<span class="badge fail">R${api.round || "—"} · ${api.error || api.httpStatus || "?"}</span>`;
+    ? `<span class="badge ok">${api.httpStatus}</span>`
+    : `<span class="badge fail">${escapeHtml(api.error || api.httpStatus || "?")}</span>`;
   d.innerHTML = `
     <div class="row1">
       <span class="name">${escapeHtml(api.api)} <span style="color:#666;font-weight:400;">(${api.type})</span></span>
