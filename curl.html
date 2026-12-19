@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>curl → JS + Endpoints</title>
+<title>curl → a(...) + Endpoints</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: system-ui, sans-serif; background: #0f1115; color: #e6e6e6; padding: 2rem 1rem; }
@@ -32,11 +32,11 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>curl → JS + Endpoints</h1>
-  <p class="sub">Paste a curl command. Get a one-line fetch. Or hit /api/test-num directly.</p>
+  <h1>curl → a(...) + Endpoints</h1>
+  <p class="sub">Paste a curl command. Get a compact test-num.js entry.</p>
 
-  <h2>curl → one-line JS</h2>
-  <textarea id="in" placeholder='curl "https://example.com/api" -X POST -H "Content-Type: application/json" -d '{"a":1}'></textarea>
+  <h2>curl → <code>a(...)</code> entry</h2>
+  <textarea id="in" placeholder='curl "https://example.com/api" -X POST -H "Content-Type: application/json" -d '{"mobile":"9999999999"}'></textarea>
   <div class="row-actions">
     <button id="go">Convert</button>
     <button id="copy" class="copy">Copy output</button>
@@ -52,7 +52,27 @@
 <script>
 const $ = (id) => document.getElementById(id);
 
-// ---- curl → fetch ----
+const KEEP = new Set([
+  "content-type", "authorization", "cookie",
+  "origin", "referer", "user-agent",
+  "x-requested-with", "x-csrf-token", "x-xsrf-token",
+  "x-request-id", "x-device-id", "request_id", "request-signature",
+  "device_id", "deviceid", "session_id", "sessionid",
+  "app_version", "appversion", "platform", "source", "tenant",
+  "next-action", "next-router-state-tree", "x-deployment-id",
+  "baggage", "sentry-trace",
+  "host", "accept", "accept-language"
+]);
+
+function cleanCookie(raw) {
+  if (!raw) return "";
+  return raw
+    .split(";")
+    .map(s => s.trim())
+    .filter(s => s && !/^(_ga|_gid|_gat|_clck|_ga_|__utm|_fbp|_fbc)/.test(s))
+    .join("; ");
+}
+
 $("go").addEventListener("click", convert);
 $("copy").addEventListener("click", () => {
   const t = $("out").textContent;
@@ -79,28 +99,62 @@ function convert() {
       const next = () => cmd[++i];
 
       if (t === "-X" || t === "--request") { method = next(); }
-      else if (t === "-H" || t === "--header") { const h = next(); const idx = h.indexOf(":"); if (idx > 0) headers[h.slice(0, idx).trim()] = h.slice(idx + 1).trim(); }
+      else if (t === "-H" || t === "--header") {
+        const h = next();
+        const idx = h.indexOf(":");
+        if (idx > 0) {
+          const k = h.slice(0, idx).trim();
+          let v = h.slice(idx + 1).trim();
+          if (KEEP.has(k.toLowerCase())) {
+            if (k.toLowerCase() === "cookie") v = cleanCookie(v);
+            if (v) headers[k.toLowerCase()] = v;
+          }
+        }
+      }
       else if (t === "-d" || t === "--data" || t === "--data-raw" || t === "--data-binary") { body = next(); if (method === "GET") method = "POST"; }
       else if (t === "--url") { url = next(); }
-      else if (t === "-A" || t === "--user-agent") { headers["User-Agent"] = next(); }
-      else if (t === "-b" || t === "--cookie") { headers["Cookie"] = next(); }
-      else if (t === "-e" || t === "--referer") { headers["Referer"] = next(); }
-      else if (t === "--compressed") { /* ignore */ }
+      else if (t === "-A" || t === "--user-agent") { headers["user-agent"] = next(); }
+      else if (t === "-b" || t === "--cookie") { headers["cookie"] = cleanCookie(next()); }
+      else if (t === "-e" || t === "--referer") { headers["referer"] = next(); }
       else if (t.startsWith("-")) { /* skip unknown flag */ }
       else if (!url) { url = t; }
     }
 
     if (!url) { $("err").textContent = "No URL found."; return; }
 
-    const opts = [];
-    if (method !== "GET") opts.push(`method:"${method}"`);
-    if (Object.keys(headers).length) opts.push(`headers:${JSON.stringify(headers)}`);
-    if (body !== undefined) opts.push(`body:${JSON.stringify(body)}`);
+    // --- Detect phone number in body or URL and replace with ${n} ---
+    const phoneRegex = /\b(?:\+?91)?[6-9]\d{9}\b/g;
 
-    const optStr = opts.length ? `,{${opts.join(",")}}` : "";
-    const out = `fetch(${JSON.stringify(url)}${optStr}).then(r=>r.text())`;
+    // Replace phone in body
+    let bodyOut = body;
+    if (body !== undefined) {
+      // First replace phone numbers in the raw body string
+      const bodyWithN = body.replace(phoneRegex, "${n}");
+      try {
+        const parsed = JSON.parse(bodyWithN);
+        bodyOut = "J(" + JSON.stringify(parsed) + ")";
+      } catch {
+        bodyOut = "`" + bodyWithN.replace(/`/g, "\\`") + "`";
+      }
+    }
 
-    $("out").textContent = out;
+    // Replace phone in URL
+    url = url.replace(phoneRegex, "${n}");
+
+    // Derive name from hostname
+    let name = "API";
+    try { name = new URL(url.replace(/\$\{n\}/g, "9999999999")).hostname.replace(/^www\./, "").split(".")[0]; name = name.charAt(0).toUpperCase() + name.slice(1); } catch {}
+
+    // Heuristic for type
+    let type = "SMS";
+    if (body && /voice|call/i.test(body)) type = "Call";
+    if (body && /whatsapp|wa/i.test(body)) type = "WhatsApp";
+
+    const hStr = Object.keys(headers).length ? JSON.stringify(headers) : "{}";
+    const parts = [`"${name}"`, `"${type}"`, `"${url}"`, `"${method}"`, hStr];
+    if (bodyOut !== undefined) parts.push(bodyOut);
+
+    $("out").textContent = `a(${parts.join(",")})`;
   } catch (e) {
     $("err").textContent = "Parse error: " + e.message;
   }
@@ -138,7 +192,6 @@ function tokenize(s) {
 
 // ---- Endpoints table ----
 const SAMPLE = "9999999999";
-
 const ENDPOINTS = [
   { name: "Zomato", type: "SMS", url: "https://accounts.zomato.com/login/phone", method: "POST" },
   { name: "Pocket FM", type: "SMS", url: "https://pocketfm.com/login", method: "POST" },
@@ -185,6 +238,18 @@ function renderTable() {
 
   $("tableWrap").innerHTML = `<table>
     <thead><tr><th>API</th><th>Type</th><th>Method</th><th>URL</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+
+renderTable();
+</script>
+</body>
+</html>>Type</th><th>Method</th><th>URL</th></tr></thead>
     <tbody>${rows}</tbody>
   </table>`;
 }
