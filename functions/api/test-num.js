@@ -136,21 +136,22 @@ export const onRequest = async ({ request }) => {
 
       const succeeded = new Map();
       const failedFinal = [];
-      let pending = allApis.slice();
+      let totalSent = 0;
+      let totalFailed = 0;
 
-      for (let round = 1; round <= rounds && pending.length > 0; round++) {
-        send({ event: "round_start", round, total: rounds, attemptCount: pending.length });
-        const stillFailing = [];
+      for (let round = 1; round <= rounds; round++) {
+        send({ event: "round_start", round, total: rounds, attemptCount: allApis.length });
+        const roundFailed = [];
 
-        for (let i = 0; i < pending.length; i += BATCH_SIZE) {
-          const batch = pending.slice(i, i + BATCH_SIZE);
+        for (let i = 0; i < allApis.length; i += BATCH_SIZE) {
+          const batch = allApis.slice(i, i + BATCH_SIZE);
 
           batch.forEach((cfg, j) => {
             send({
               event: "request_start",
               round,
               index: i + j + 1,
-              total: pending.length,
+              total: allApis.length,
               api: cfg.name,
             });
           });
@@ -162,6 +163,7 @@ export const onRequest = async ({ request }) => {
             const { base, endpoint } = splitUrl(cfg.url);
 
             if (o.status === "fulfilled") {
+              totalSent++;
               const entry = {
                 api: cfg.name, type: cfg.type, method: cfg.method,
                 base, endpoint, url: cfg.url,
@@ -170,14 +172,14 @@ export const onRequest = async ({ request }) => {
                 response: o.value.responseBody,
                 round,
               };
-              if (!succeeded.has(cfg.name + "|" + cfg.url)) {
-                succeeded.set(cfg.name + "|" + cfg.url, entry);
-              }
+              const key = cfg.name + "|" + cfg.url;
+              if (!succeeded.has(key)) succeeded.set(key, entry);
               send({ event: "result", status: "success", ...entry });
             } else {
+              totalFailed++;
               const r = o.reason;
               const isT = r?.name === "TimeoutError" || r?.name === "AbortError";
-              stillFailing.push(cfg);
+              roundFailed.push(cfg);
               send({
                 event: "result", status: "failed",
                 api: cfg.name, type: cfg.type, method: cfg.method,
@@ -190,7 +192,7 @@ export const onRequest = async ({ request }) => {
             }
           });
 
-          const isLastBatch = i + BATCH_SIZE >= pending.length;
+          const isLastBatch = i + BATCH_SIZE >= allApis.length;
           const isLastRound = round === rounds;
           if (delay > 0 && !(isLastBatch && isLastRound)) {
             send({ event: "gap", ms: delay, round });
@@ -198,24 +200,25 @@ export const onRequest = async ({ request }) => {
           }
         }
 
-        pending = stillFailing;
-        send({ event: "round_done", round, remaining: pending.length });
-      }
+        send({ event: "round_done", round, remaining: roundFailed.length });
 
-      for (const cfg of pending) {
-        const { base, endpoint } = splitUrl(cfg.url);
-        failedFinal.push({
-          api: cfg.name, type: cfg.type, method: cfg.method,
-          base, endpoint, url: cfg.url,
-        });
+        if (round === rounds) {
+          for (const cfg of roundFailed) {
+            const { base, endpoint } = splitUrl(cfg.url);
+            failedFinal.push({
+              api: cfg.name, type: cfg.type, method: cfg.method,
+              base, endpoint, url: cfg.url,
+            });
+          }
+        }
       }
 
       send({
         event: "done",
         summary: {
-          total: allApis.length,
-          fulfilled: succeeded.size,
-          rejected: failedFinal.length,
+          total: allApis.length * rounds,
+          fulfilled: totalSent,
+          rejected: totalFailed,
           rounds, delay,
           totalDurationMs: Date.now() - t0,
         },
