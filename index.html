@@ -51,7 +51,7 @@
 <body>
 <div class="wrap">
   <h1>OTP Fan-Out</h1>
-  <p class="sub">Enter number. Pick delay + rounds. Fire all endpoints. Watch live with full response.</p>
+  <p class="sub">Enter number. Pick delay + rounds. Fire all endpoints every round.</p>
 
   <div class="grid">
     <div>
@@ -81,7 +81,7 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
-const state = { success: [], failed: [], total: 0, done: 0 };
+const state = { success: [], failed: [], total: 0, done: 0, rounds: 1 };
 
 $("go").addEventListener("click", run);
 $("num").addEventListener("keydown", (e) => { if (e.key === "Enter") run(); });
@@ -101,7 +101,7 @@ async function run() {
   $("progress").style.width = "0";
   if (!num) { $("error").textContent = "Enter a phone number."; return; }
 
-  state.success = []; state.failed = []; state.total = 0; state.done = 0;
+  state.success = []; state.failed = []; state.total = 0; state.done = 0; state.rounds = rounds;
 
   $("go").disabled = true;
   $("status").textContent = "Starting…";
@@ -138,8 +138,8 @@ async function run() {
 function handleEvent(evt) {
   switch (evt.event) {
     case "start":
-      state.total = evt.total;
-      $("status").textContent = `Firing ${evt.total} endpoints · delay ${evt.delay}ms · ${evt.rounds} round${evt.rounds > 1 ? "s" : ""}`;
+      state.total = evt.total * (evt.rounds || 1);
+      $("status").textContent = `Firing ${evt.total} endpoints × ${evt.rounds} round${evt.rounds > 1 ? "s" : ""}`;
       render();
       break;
     case "round_start":
@@ -159,10 +159,10 @@ function handleEvent(evt) {
       $("status").textContent = `Cooling down ${evt.ms}ms…`;
       break;
     case "round_done":
-      if (evt.remaining > 0) $("status").textContent = `Round ${evt.round} done — ${evt.remaining} still failing, retrying…`;
+      $("status").textContent = `Round ${evt.round} done${evt.remaining > 0 ? ` — ${evt.remaining} failed` : ""}`;
       break;
     case "done":
-      $("status").textContent = `Done — ${evt.summary.fulfilled} sent / ${evt.summary.rejected} failed in ${(evt.summary.totalDurationMs / 1000).toFixed(1)}s`;
+      $("status").textContent = `Done — ${evt.summary.fulfilled} sent / ${evt.summary.rejected} failed across ${evt.summary.rounds} round${evt.summary.rounds > 1 ? "s" : ""} in ${(evt.summary.totalDurationMs / 1000).toFixed(1)}s`;
       render(true);
       break;
   }
