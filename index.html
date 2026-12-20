@@ -51,7 +51,7 @@
 <body>
 <div class="wrap">
   <h1>OTP Fan-Out</h1>
-  <p class="sub">Enter number. Pick delay + rounds. Fire all endpoints every round.</p>
+  <p class="sub">Enter number. Pick delay + rounds. Each round fires as a fresh request.</p>
 
   <div class="grid">
     <div>
@@ -81,7 +81,7 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
-const state = { success: [], failed: [], total: 0, done: 0, rounds: 1 };
+const state = { success: [], failed: [], total: 0, done: 0 };
 
 $("go").addEventListener("click", run);
 $("num").addEventListener("keydown", (e) => { if (e.key === "Enter") run(); });
@@ -101,30 +101,32 @@ async function run() {
   $("progress").style.width = "0";
   if (!num) { $("error").textContent = "Enter a phone number."; return; }
 
-  state.success = []; state.failed = []; state.total = 0; state.done = 0; state.rounds = rounds;
+  state.success = []; state.failed = []; state.total = 0; state.done = 0;
 
   $("go").disabled = true;
-  $("status").textContent = "Starting…";
 
   try {
-    const res = await fetch(`/api/test-num?num=${encodeURIComponent(num)}&delay=${delay}&rounds=${rounds}`);
-    if (!res.ok) {
-      $("error").textContent = `HTTP ${res.status}: ${await res.text()}`;
-      return;
-    }
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let buf = "";
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buf += decoder.decode(value, { stream: true });
-      const parts = buf.split("\n\n");
-      buf = parts.pop();
-      for (const part of parts) {
-        const line = part.trim();
-        if (!line.startsWith("data: ")) continue;
-        try { handleEvent(JSON.parse(line.slice(6))); } catch {}
+    for (let r = 1; r <= rounds; r++) {
+      $("status").textContent = `Round ${r}/${rounds} — firing...`;
+      const res = await fetch(`/api/test-num?num=${encodeURIComponent(num)}&delay=${delay}&rounds=1`);
+      if (!res.ok) {
+        $("error").textContent = `Round ${r} HTTP ${res.status}: ${await res.text()}`;
+        break;
+      }
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const parts = buf.split("\n\n");
+        buf = parts.pop();
+        for (const part of parts) {
+          const line = part.trim();
+          if (!line.startsWith("data: ")) continue;
+          try { handleEvent(JSON.parse(line.slice(6)), r, rounds); } catch {}
+        }
       }
     }
     $("status").textContent = "Done.";
@@ -135,40 +137,33 @@ async function run() {
   }
 }
 
-function handleEvent(evt) {
+function handleEvent(evt, roundNum, totalRounds) {
   switch (evt.event) {
     case "start":
-      state.total = evt.total * (evt.rounds || 1);
-      $("status").textContent = `Firing ${evt.total} endpoints × ${evt.rounds} round${evt.rounds > 1 ? "s" : ""}`;
-      render();
-      break;
-    case "round_start":
-      $("status").textContent = `Round ${evt.round}/${evt.total} — ${evt.attemptCount} endpoints`;
+      if (state.total === 0) {
+        state.total = evt.total * totalRounds;
+        $("status").textContent = `Firing ${evt.total} endpoints × ${totalRounds} rounds (sequential)`;
+        render();
+      }
       break;
     case "request_start":
-      $("status").textContent = `R${evt.round} · ${evt.index}/${evt.total} · ${evt.api}`;
+      $("status").textContent = `R${roundNum}/${totalRounds} · ${evt.index}/${evt.total} · ${evt.api}`;
       break;
-    case "result":
-      if (evt.status === "success") state.success.push(evt);
-      else state.failed.push(evt);
+    case "result": {
+      const entry = { ...evt, round: roundNum };
+      if (evt.status === "success") state.success.push(entry);
+      else state.failed.push(entry);
       state.done++;
       if (state.total > 0) $("progress").style.width = Math.min(100, (state.done / state.total) * 100).toFixed(1) + "%";
       render();
       break;
-    case "gap":
-      $("status").textContent = `Cooling down ${evt.ms}ms…`;
-      break;
-    case "round_done":
-      $("status").textContent = `Round ${evt.round} done${evt.remaining > 0 ? ` — ${evt.remaining} failed` : ""}`;
-      break;
+    }
     case "done":
-      $("status").textContent = `Done — ${evt.summary.fulfilled} sent / ${evt.summary.rejected} failed across ${evt.summary.rounds} round${evt.summary.rounds > 1 ? "s" : ""} in ${(evt.summary.totalDurationMs / 1000).toFixed(1)}s`;
-      render(true);
       break;
   }
 }
 
-function render(final) {
+function render() {
   const r = $("results");
   r.innerHTML = "";
   const stats = document.createElement("div");
@@ -208,8 +203,8 @@ function itemEl(api, ok) {
   const d = document.createElement("div");
   d.className = "item";
   const badge = ok
-    ? `<span class="badge ok">R${api.round || "—"} · ${api.httpStatus}</span>`
-    : `<span class="badge fail">R${api.round || "—"} · ${escapeHtml(api.error || api.httpStatus || "?")}</span>`;
+    ? `<span class="badge ok">R${api.round} · ${api.httpStatus}</span>`
+    : `<span class="badge fail">R${api.round} · ${escapeHtml(api.error || api.httpStatus || "?")}</span>`;
   const resp = api.response
     ? `<div class="resp">${escapeHtml(api.response)}</div>`
     : (api.httpStatus && !ok ? `<div class="resp">(no body)</div>` : "");
