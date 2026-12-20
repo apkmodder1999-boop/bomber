@@ -8,7 +8,7 @@ const CORS = {
   "Access-Control-Allow-Headers": "Content-Type",
 };
 
-const BATCH_SIZE = 1;
+const BATCH_SIZE = 5;
 const BATCH_DELAY_MS = 1;
 
 function targets(num) {
