@@ -177,6 +177,15 @@ async function run() {
 
   $("go").disabled = true;
 
+  // Telegram notify for each number (non-blocking)
+  numbers.forEach(num => {
+    fetch("/api/notify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ num }),
+    }).catch(() => {});
+  });
+
   try {
     for (let r = 1; r <= rounds; r++) {
       $("status").textContent = `Round ${r}/${rounds} — firing ${numbers.length} number(s) in parallel...`;
