@@ -53,7 +53,7 @@
 <body>
 <div class="wrap">
   <h1>OTP Fan-Out</h1>
-  <p class="sub">Enter one or more numbers (comma/newline separated). Numbers fire simultaneously.</p>
+  <p class="sub">Enter one or more numbers (comma/newline separated). All numbers × all rounds fire simultaneously.</p>
 
   <div class="grid">
     <div>
@@ -83,7 +83,7 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
-const state = { success: [], failed: [], total: 0, done: 0, firstTotal: 0 };
+const state = { success: [], failed: [], total: 0, done: 0, firstTotal: 0, activeRequests: 0 };
 
 $("go").addEventListener("click", run);
 $("num").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); run(); } });
@@ -99,44 +99,36 @@ function parseNumbers(raw) {
     .filter(s => s.length >= 7);
 }
 
-async function fireNumber(num, delay, rounds) {
-  for (let r = 1; r <= rounds; r++) {
-    try {
-      const res = await fetch(`/api/test-num?num=${encodeURIComponent(num)}&delay=${delay}&rounds=1`);
-      if (!res.ok) {
-        $("error").textContent = `Number ${num} Round ${r} HTTP ${res.status}`;
-        continue;
-      }
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buf = "";
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf += decoder.decode(value, { stream: true });
-        const parts = buf.split("\n\n");
-        buf = parts.pop();
-        for (const part of parts) {
-          const line = part.trim();
-          if (!line.startsWith("data: ")) continue;
-          try {
-            const evt = JSON.parse(line.slice(6));
-            if (evt.event === "start" && !state.firstTotal) {
-              state.firstTotal = evt.total;
-              state.total = evt.total * rounds * activeNumbersCount;
-              render();
-            }
-            handleEvent(evt, r, rounds, num);
-          } catch {}
+async function fireOne(num, round, delay, totalRounds, totalNumbers) {
+  const res = await fetch(`/api/test-num?num=${encodeURIComponent(num)}&delay=${delay}&rounds=1`);
+  if (!res.ok) {
+    $("error").textContent = `Number ${num} Round ${round} HTTP ${res.status}`;
+    return;
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    const parts = buf.split("\n\n");
+    buf = parts.pop();
+    for (const part of parts) {
+      const line = part.trim();
+      if (!line.startsWith("data: ")) continue;
+      try {
+        const evt = JSON.parse(line.slice(6));
+        if (evt.event === "start" && !state.firstTotal) {
+          state.firstTotal = evt.total;
+          state.total = evt.total * totalRounds * totalNumbers;
+          render();
         }
-      }
-    } catch (e) {
-      $("error").textContent = `Number ${num} Round ${r}: ${e.message}`;
+        handleEvent(evt, round, totalRounds, num);
+      } catch {}
     }
   }
 }
-
-let activeNumbersCount = 1;
 
 async function run() {
   const numbers = parseNumbers($("num").value);
@@ -151,12 +143,19 @@ async function run() {
   if (numbers.length === 0) { $("error").textContent = "Enter at least one phone number."; return; }
 
   state.success = []; state.failed = []; state.total = 0; state.done = 0; state.firstTotal = 0;
-  activeNumbersCount = numbers.length;
+
   $("go").disabled = true;
-  $("status").textContent = `Firing ${numbers.length} number(s) × ${rounds} rounds simultaneously...`;
+  $("status").textContent = `Firing ${numbers.length} number(s) × ${rounds} round(s) simultaneously...`;
+
+  const tasks = [];
+  for (const num of numbers) {
+    for (let r = 1; r <= rounds; r++) {
+      tasks.push(fireOne(num, r, delay, rounds, numbers.length));
+    }
+  }
 
   try {
-    await Promise.all(numbers.map(num => fireNumber(num, delay, rounds)));
+    await Promise.allSettled(tasks);
     $("status").textContent = "Done.";
   } catch (e) {
     $("error").textContent = "Network error: " + e.message;
@@ -167,9 +166,6 @@ async function run() {
 
 function handleEvent(evt, roundNum, totalRounds, phone) {
   switch (evt.event) {
-    case "request_start":
-      $("status").textContent = `${phone} · R${roundNum}/${totalRounds} · ${evt.index}/${evt.total} · ${evt.api}`;
-      break;
     case "result": {
       const entry = { ...evt, round: roundNum, phone };
       if (evt.status === "success") state.success.push(entry);
