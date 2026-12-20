@@ -22,6 +22,8 @@
   .row-actions button { flex: 1; }
   button.secondary { background: #2a2e38; }
   button.secondary:hover:not(:disabled) { background: #353a46; }
+  button.export-btn { background: #b45309; }
+  button.export-btn:hover:not(:disabled) { background: #92400e; }
   .status { color: #888; margin: 1rem 0 0.5rem; font-size: 0.9rem; min-height: 1.4em; }
   .progress { height: 6px; background: #1a1d24; border-radius: 3px; overflow: hidden; margin-bottom: 1.5rem; }
   .progress-bar { height: 100%; background: #4a7dff; transition: width 0.15s linear; width: 0; }
@@ -72,6 +74,7 @@
 
   <div class="row-actions">
     <button id="go">Send OTPs</button>
+    <button id="export" class="export-btn">Export Failed (.txt)</button>
     <button id="clear" class="secondary">Clear</button>
   </div>
 
@@ -86,11 +89,39 @@ const $ = (id) => document.getElementById(id);
 const state = { success: [], failed: [], total: 0, done: 0, firstTotal: 0 };
 
 $("go").addEventListener("click", run);
+$("export").addEventListener("click", exportFailed);
 $("num").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); run(); } });
 $("clear").addEventListener("click", () => {
   $("results").innerHTML = ""; $("status").textContent = ""; $("error").textContent = "";
   $("progress").style.width = "0"; state.success = []; state.failed = []; state.total = 0; state.done = 0; state.firstTotal = 0;
 });
+
+function exportFailed() {
+  if (state.failed.length === 0) {
+    $("error").textContent = "No failed APIs to export.";
+    return;
+  }
+  $("error").textContent = "";
+
+  const lines = state.failed.map(f => {
+    const name = f.api || "Unknown";
+    const url = f.url || "";
+    const resp = (f.response || f.error || "").replace(/\s+/g, " ").trim();
+    return `${name} - ${url} - ${resp}`;
+  });
+
+  const content = lines.join("\n");
+  const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+  const a = document.createElement("a");
+  const now = new Date();
+  const stamp = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2,"0")}${String(now.getDate()).padStart(2,"0")}_${String(now.getHours()).padStart(2,"0")}${String(now.getMinutes()).padStart(2,"0")}${String(now.getSeconds()).padStart(2,"0")}`;
+  a.href = URL.createObjectURL(blob);
+  a.download = `failed_apis_${stamp}.txt`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(a.href);
+}
 
 function parseNumbers(raw) {
   return raw
