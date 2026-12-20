@@ -66,7 +66,7 @@
     </div>
     <div>
       <label>Rounds</label>
-      <input id="rounds" type="number" min="1" max="1000" step="1" value="1" />
+      <input id="rounds" type="number" min="1" max="1000" step="1" value="10" />
     </div>
   </div>
 
@@ -102,7 +102,7 @@ function parseNumbers(raw) {
 async function run() {
   const numbers = parseNumbers($("num").value);
   const delay = Math.max(0, Math.min(5000, parseInt($("delay").value || "10", 10)));
-  const rounds = Math.max(1, Math.min(1000, parseInt($("rounds").value || "1", 10)));
+  const rounds = Math.max(1, Math.min(1000, parseInt($("rounds").value || "10", 10)));
 
   $("error").textContent = "";
   $("results").innerHTML = "";
