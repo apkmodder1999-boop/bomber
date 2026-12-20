@@ -114,6 +114,7 @@ export const onRequest = async ({ request }) => {
       send({ event: "start", total: allApis.length, delay, rounds });
 
       const succeeded = new Map();
+      const failedFinal = [];
       let totalSent = 0;
       let totalFailed = 0;
 
@@ -126,96 +127,6 @@ export const onRequest = async ({ request }) => {
 
           batch.forEach((cfg, j) => {
             send({ event: "request_start", round, index: i + j + 1, total: allApis.length, api: cfg.name });
-          });
-
-          const settled = await Promise.allSettled(batch.map(call));
-
-          settled.forEach((o, j) => {
-            const cfg = batch[j];
-            const { base, endpoint } = splitUrl(cfg.url);
-
-            if (o.status === "fulfilled") {
-              totalSent++;
-              const entry = {
-                api: cfg.name, type: cfg.type, method: cfg.method,
-                base, endpoint, url: cfg.url,
-                httpStatus: o.value.httpStatus,
-                durationMs: o.value.durationMs,
-                response: o.value.responseBody,
-                round,
-              };
-              const key = cfg.name + "|" + cfg.url;
-              if (!succeeded.has(key)) succeeded.set(key, entry);
-              send({ event: "result", status: "success", ...entry });
-            } else {
-              totalFailed++;
-              const r = o.reason;
-              const isT = r?.name === "TimeoutError" || r?.name === "AbortError";
-              roundFailed.push(cfg);
-              send({
-                event: "result", status: "failed",
-                api: cfg.name, type: cfg.type, method: cfg.method,
-                base, endpoint, url: cfg.url,
-                httpStatus: r?.httpStatus ?? null,
-                error: isT ? `Timeout ${T}ms` : (r?.message || "Unknown"),
-                response: r?.responseBody || "",
-                round,
-              });
-            }
-          });
-
-          const isLastBatch = i + BATCH_SIZE >= allApis.length;
-          const isLastRound = round === rounds;
-          if (delay > 0 && !(isLastBatch && isLastRound)) {
-            send({ event: "gap", ms: delay, round });
-            await sleep(delay);
-          }
-        }
-
-        send({ event: "round_done", round, remaining: roundFailed.length });
-      }
-
-      send({
-        event: "done",
-        summary: {
-          total: allApis.length * rounds,
-          fulfilled: totalSent,
-          rejected: totalFailed,
-          rounds, delay,
-          totalDurationMs: Date.now() - t0,
-        },
-        succeededApis: Array.from(succeeded.values()),
-      });
-
-      controller.close();
-    },
-  });
-
-  return new Response(stream, {
-    headers: {
-      "Content-Type": "text/event-stream",
-      "Cache-Control": "no-cache",
-      "Connection": "keep-alive",
-      ...CORS,
-    },
-  });
-};      let totalFailed = 0;
-
-      for (let round = 1; round <= rounds; round++) {
-        send({ event: "round_start", round, total: rounds, attemptCount: allApis.length });
-        const roundFailed = [];
-
-        for (let i = 0; i < allApis.length; i += BATCH_SIZE) {
-          const batch = allApis.slice(i, i + BATCH_SIZE);
-
-          batch.forEach((cfg, j) => {
-            send({
-              event: "request_start",
-              round,
-              index: i + j + 1,
-              total: allApis.length,
-              api: cfg.name,
-            });
           });
 
           const settled = await Promise.allSettled(batch.map(call));
