@@ -76,6 +76,23 @@ function analyzeResponse(status, txt, ct) {
     opts.body = cfg.body;
   }
 
+  async function call(cfg) {
+  const t0 = Date.now();
+  const u = new URL(cfg.url);
+
+  const headers = new Headers(cfg.headers || {});
+  headers.set("x-target-host", u.host);
+
+  const opts = {
+    method: cfg.method || "GET",
+    headers,
+    signal: AbortSignal.timeout(T),
+  };
+
+  if (cfg.body !== undefined && cfg.method !== "GET" && cfg.method !== "HEAD") {
+    opts.body = cfg.body;
+  }
+
   const targetUrl = PROXY_BASE + u.pathname + u.search;
 
   const r = await fetch(targetUrl, opts);
@@ -93,7 +110,7 @@ function analyzeResponse(status, txt, ct) {
   }
 
   return { httpStatus: r.status, durationMs: ms, responseBody: txt.slice(0, 2000) };
-}
+  }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
