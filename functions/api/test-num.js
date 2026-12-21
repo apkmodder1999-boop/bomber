@@ -61,22 +61,19 @@ function splitUrl(fullUrl) {
 }
 
 function analyzeResponse(status, txt, ct) {
-    const u = new URL(cfg.url);
+  const body = (txt || "").trim();
+  const low = body.toLowerCase();
 
-  const headers = new Headers(cfg.headers || {});
-  headers.set("x-target-host", u.host);
+  if (status < 200 || status >= 300) return { ok: false, reason: `HTTP ${status}` };
+  if (!body) return { ok: false, reason: "Empty body (2xx)" };
+  if ((ct || "").includes("text/html") && !/otp|success/i.test(low)) return { ok: false, reason: "HTML page (not API)" };
+  if (/"success"\s*:\s*false/i.test(body) || /"status"\s*:\s*false/i.test(body) || /"ok"\s*:\s*false/i.test(body)) return { ok: false, reason: "Soft fail (success:false)" };
+  if (/"(error|err|message)"\s*:\s*"/i.test(body) && /invalid|not valid|failed|error|denied|expired|missing|required/i.test(low)) return { ok: false, reason: "Soft fail (error message)" };
+  if (/^(invalid|error|failed|unauthorized|forbidden)/i.test(body)) return { ok: false, reason: "Soft fail (" + body.slice(0, 40) + ")" };
+  return { ok: true };
+}
 
-  const opts = {
-    method: cfg.method || "GET",
-    headers,
-    signal: AbortSignal.timeout(T),
-  };
-
-  if (cfg.body !== undefined && cfg.method !== "GET" && cfg.method !== "HEAD") {
-    opts.body = cfg.body;
-  }
-
-  async function call(cfg) {
+async function call(cfg) {
   const t0 = Date.now();
   const u = new URL(cfg.url);
 
@@ -110,7 +107,7 @@ function analyzeResponse(status, txt, ct) {
   }
 
   return { httpStatus: r.status, durationMs: ms, responseBody: txt.slice(0, 2000) };
-  }
+}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
