@@ -108,7 +108,6 @@ async function call(cfg) {
 
   return { httpStatus: r.status, durationMs: ms, responseBody: txt.slice(0, 2000) };
 }
-
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export const onRequest = async ({ request }) => {
