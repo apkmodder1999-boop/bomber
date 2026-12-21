@@ -11,6 +11,8 @@ const CORS = {
 const BATCH_SIZE = 2;
 const BATCH_DELAY_MS = 1;
 
+const PROXY_BASE = "https://bomber-proxy.thestudyspark.workers.dev";
+
 function targets(num) {
   const n = num.replace(/^(?:\+?91)/, "");
   const J = (o) => JSON.stringify(o);
