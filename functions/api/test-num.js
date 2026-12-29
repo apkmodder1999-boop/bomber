@@ -8,8 +8,8 @@ const CORS = {
   "Access-Control-Allow-Headers": "Content-Type",
 };
 
-const BATCH_SIZE = 3;
-const BATCH_DELAY_MS = 1;
+const BATCH_SIZE = 1;
+const BATCH_DELAY_MS = 3;
 
 const PROXY_BASE = "https://bomber-proxy.thestudyspark.workers.dev";
 
