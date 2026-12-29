@@ -46,8 +46,9 @@ a("Housing.com","SMS","https://login.housing.com/api/v2/send-otp","POST",{"Conte
     a("SMS Old","SMS","https://studypanda.live/api/nt-auth","POST",F,J({action:"check_user",mobile:n,device_id:"jituxpanda_access_84b6e11126404350b2943e69d91b1427mx0c2pi0",is_sms:"1"})),
     a("WA Old","WhatsApp","https://studypanda.live/api/nt-auth","POST",F,J({action:"check_user",mobile:n,device_id:"jituxpanda_access_84b6e11126404350b2943e69d91b1427mx0c2pi0",is_sms:"2"})),
     a("SciFun","SMS",`https://studypanda.live/api/scienceandfun/login?phone=${n}`,"GET",{}),
-    a("Vibrant","SMS",`https://studypanda.live/api/vibrant/login?phone=${n}`,"GET",{}),
-    ];
+    a("Studypanda","SMS",`https://studypanda.live/api/vibrant/login?phone=${n}`,"GET",{})
+    
+        ];
 }
 
 function splitUrl(fullUrl) {
